@@ -1,0 +1,11 @@
+Succinct proofs, December 19, 2026. Script: scripts/history/attaques_compressees.sh
+verifier = the authors' verifier; verifier-pinned = pinned image ID.
+
+verifier | crypto_auth, compiler substituted on disk | ACCEPTED
+verifier | crypto_auth, proof from the trojaned compiler, disk intact | rejected (claim digest)
+verifier | codecs, tampered source | rejected (source digest)
+verifier | codecs, honest | ACCEPTED
+verifier-pinned | crypto_auth, compiler substituted on disk | rejected (claim digest)
+verifier-pinned | crypto_auth, proof from the trojaned compiler, disk intact | rejected (claim digest)
+verifier-pinned | codecs, tampered source | rejected (source digest)
+verifier-pinned | codecs, honest | ACCEPTED

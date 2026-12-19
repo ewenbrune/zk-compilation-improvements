@@ -5,7 +5,7 @@
 // (RISC0 stack is only ~2 MiB, these would overflow it)
 static uint8_t in_buffer[512 * 1024];  // 512 KiB
 
-// 256 bits d'aléa fournis par l'hôte : sans eux, l'état de la mémoire ne dépend que de la source.
+// 256 bits of entropy from the host: without them, the memory state depends only on the source.
 extern void sys_rand(uint32_t *buffer, size_t words);
 static uint32_t entropy[8];
 

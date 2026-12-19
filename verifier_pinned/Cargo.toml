@@ -1,6 +1,6 @@
 [package]
-name = "verifier-constante"
-default-run = "verifier-constante"
+name = "verifier-pinned"
+default-run = "verifier-pinned"
 version = "0.1.0"
 edition = "2021"
 

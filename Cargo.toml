@@ -1,11 +1,11 @@
 [workspace]
 resolver = "2"
-members = ["verifieur_constante"]
+members = ["verifier_pinned"]
 exclude = ["replication"]
 
 [profile.dev]
 opt-level = 3
 
-# build.rs calcule l'empreinte du compilateur : 5 min sans optimisation.
+# build.rs computes the compiler's image ID: 5 min without optimization.
 [profile.dev.build-override]
 opt-level = 3

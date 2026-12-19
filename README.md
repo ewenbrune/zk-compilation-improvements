@@ -1,131 +1,131 @@
 # zk-compilation-improvements
 
-Quatre améliorations de la compilation prouvée de Ron et Monperrus ([arXiv 2602.11887](https://arxiv.org/abs/2602.11887)) : deux que les auteurs signalent en TODO dans leur code, et deux que nous proposons. Elles sont mesurées à partir de [notre réplication](https://github.com/ewenbrune/zk-compilation-replication), incluse ici à une version précise (`replication/`). Travail en cours, non relu par les auteurs.
+Four improvements to the zero-knowledge compilation of Ron and Monperrus ([arXiv 2602.11887](https://arxiv.org/abs/2602.11887)): two that the authors mark as TODO in their code, and two that we propose. They are measured against [our replication](https://github.com/ewenbrune/zk-compilation-replication), included here at a fixed version (`replication/`). Work in progress, not reviewed by the authors.
 
-| Amélioration | Origine | Effet |
+| Improvement | Origin | Effect |
 |---|---|---|
-| 1. Empreinte fixée à la compilation | TODO des auteurs | Vérification : environ 32 s de moins ; compilateur remplacé refusé |
-| 2. Aléa en mémoire | TODO des auteurs | Ferme une fuite, intérêt limité ici |
-| 3. Réserve mémoire partagée | Nous | Preuve : 13 à 16 s de moins |
-| 4. Compression des preuves | Nous, avec RISC Zero | Preuves plus petites et plus vite vérifiées, mais plus longues à créer |
+| 1. Image ID pinned at compile time | Authors' TODO | Verification: about 32 s less; substituted compiler rejected |
+| 2. Entropy in memory | Authors' TODO | Closes one leak, limited benefit here |
+| 3. Shared memory arena | Us | Proving: 13 to 16 s less |
+| 4. Proof compression | Us, with RISC Zero | Smaller proofs, faster to verify, but longer to create |
 
-Chaque amélioration est mesurée séparément : le compilateur avec aléa garde les six réserves, et celui à réserve partagée n'a pas l'aléa.
+Each improvement is measured separately: the compiler with entropy keeps the six arenas, and the one with a shared arena has no entropy.
 
-# Améliorations prévues par les auteurs
+# Improvements planned by the authors
 
-| TODO des auteurs | Où | Suite donnée |
+| Authors' TODO | Where | What we did |
 |---|---|---|
-| Calculer l'empreinte du compilateur à la compilation, « to avoid potential vulnerabilities » | `verifier/src/main.rs`, `host/src/main.rs` | Appliqué au vérificateur (partie 1). `host` ne calcule pas d'empreinte : rien à y changer. |
-| « introduce entropy into memory image (for zk) » | `guest/main.c` | Appliqué (partie 2) |
-| « Send a ReceiptClaim digest to the host » | `platform/platform.h` | Sans objet : texte repris de RISC Zero, pour combiner plusieurs preuves |
+| Compute the compiler's image ID at compile time, "to avoid potential vulnerabilities" | `verifier/src/main.rs`, `host/src/main.rs` | Applied to the verifier (section 1). `host` computes no image ID: nothing to change there. |
+| "introduce entropy into memory image (for zk)" | `guest/main.c` | Applied (section 2) |
+| "Send a ReceiptClaim digest to the host" | `platform/platform.h` | Not applicable: text inherited from RISC Zero, for combining several proofs |
 
-## 1. Empreinte fixée à la compilation du vérificateur
+## 1. Image ID pinned when the verifier is compiled
 
-En répliquant l'article, nous avons cherché pourquoi la vérification prend environ 49 s, quelle que soit la preuve. La mesure a montré que ce temps vient du calcul de l'empreinte du compilateur. Les auteurs prévoyaient déjà de la fixer, pour la sécurité : leur correctif règle aussi la lenteur.
+While replicating the paper, we looked for the reason why verification takes about 49 s, whatever the proof. Measurements showed that this time comes from computing the compiler's image ID. The authors already planned to pin it, for security: their fix also removes the slowness.
 
-`verifieur_constante/` est leur vérificateur, où `build.rs` calcule l'empreinte une seule fois. Temps complet du programme, médiane de 5 essais sauf mention (`sorties/todo/mesures.txt`) :
+`verifier_pinned/` is their verifier, where `build.rs` computes the image ID only once. Time of the whole program, median of 5 runs unless stated (`results/todo/measurements.txt`):
 
-| Preuve | Avant | Après |
+| Proof | Before | After |
 |---|---|---|
-| crypto_auth, brute | 32,0 s | 0,058 s |
-| codecs, brute | 33,7 s | 1,80 s |
-| crypto_auth, compressée | 31,7 s (1 essai) | 0,026 s |
-| codecs, compressée | 31,8 s (1 essai) | 0,028 s |
+| crypto_auth, composite | 32.0 s | 0.058 s |
+| codecs, composite | 33.7 s | 1.80 s |
+| crypto_auth, succinct | 31.7 s (1 run) | 0.026 s |
+| codecs, succinct | 31.8 s (1 run) | 0.028 s |
 
-Le gain est constant, environ 32 s par vérification, quelle que soit la preuve.
+The gain is constant, about 32 s per verification, whatever the proof.
 
-![Temps de vérification avant et après](figures/verification.svg)
+![Verification time before and after](figures/verification.svg)
 
-**Effet sur la sécurité.** `guest_piege/` est un compilateur piégé **de démonstration** : il fait toujours réussir `crypto_auth_verify`, sans trace dans la source. Un essai par cas, sur `crypto_auth` :
+**Effect on security.** `guest_trojan/` is a trojaned compiler **for demonstration only**: it makes `crypto_auth_verify` always succeed, with no trace in the source. One run per case, on `crypto_auth`:
 
-| Cas | Avant | Après |
+| Case | Before | After |
 |---|---|---|
-| Tout est honnête | accepté | accepté |
-| Source altérée | refusé | refusé |
-| Compilateur remplacé sur le disque, avec une preuve faite avec lui | **accepté** | refusé |
-| Preuve du compilateur piégé, disque intact | refusé | refusé |
+| Everything is honest | accepted | accepted |
+| Tampered source | rejected | rejected |
+| Compiler substituted on disk, with a proof made with it | **accepted** | rejected |
+| Proof from the trojaned compiler, disk intact | rejected | rejected |
 
-Même résultat avec des preuves compressées (un essai par cas, `sorties/todo/attaques_compressees.txt`) : le compilateur remplacé est accepté avant, refusé après. La compression réduit la preuve sans changer ce qu'elle affirme : elle ne bloque pas cette attaque, seule l'empreinte fixée le fait. Le compilateur remplacé n'a été testé que sur `crypto_auth`.
+Same result with compressed proofs (one run per case, `results/todo/succinct_attacks.txt`): the substituted compiler is accepted before, rejected after. Compression shrinks the proof without changing what it states: it does not block this attack, only the pinned image ID does. The substituted compiler was tested only on `crypto_auth`.
 
-## 2. Aléa dans la mémoire du compilateur
+## 2. Entropy in the compiler's memory
 
-Une preuve brute publie l'empreinte de la mémoire à la fin de chaque morceau. Sans aléa, elle ne dépend que de la source et du compilateur : on peut s'en servir pour tester une source devinée. RISC Zero ajoute donc 128 bits d'aléa au démarrage des programmes Rust ; le compilateur des auteurs, écrit en C, ne le faisait pas.
+A composite proof publishes the digest of the memory at the end of each segment. Without entropy, it depends only on the source and the compiler: it can be used to test a guessed source. This is why RISC Zero adds 128 bits of entropy when Rust programs start; the authors' compiler, written in C, did not.
 
-`guest_alea/` ajoute 256 bits, avec `sys_rand`, à l'endroit du TODO. Mesures : `sorties/alea/mesures.txt`.
+`guest_entropy/` adds 256 bits, with `sys_rand`, at the place of the TODO. Measurements: `results/entropy/measurements.txt`.
 
-| Contrôle | Sans aléa | Avec aléa |
+| Check | Without entropy | With entropy |
 |---|---|---|
-| Empreinte après le 1er morceau, deux preuves de `crypto_auth` | identiques | différentes |
-| Assembleur | référence | identique pour les 52 programmes |
-| Temps de preuve de `crypto_auth`, médiane de 3 | 21,0 s | 21,1 s |
-| Cycles utiles | 699 155 | 699 234 |
+| Digest after the 1st segment, two proofs of `crypto_auth` | identical | different |
+| Assembly | reference | identical for the 52 programs |
+| Proving time of `crypto_auth`, median of 3 | 21.0 s | 21.1 s |
+| User cycles | 699,155 | 699,234 |
 
-L'empreinte après le dernier morceau est la même dans tous les cas, même d'un compilateur à l'autre : elle ne dépend pas de la source.
+The digest after the last segment is the same in every case, even from one compiler to the other: it does not depend on the source.
 
-**Intérêt limité ici.** Le journal publie aussi le SHA-256 de la source, sans sel, et l'assembleur complet : une source devinée peut toujours être testée. C'est voulu, puisque la preuve doit dire quelle source a donné quel assembleur. L'aléa ferme une fuite, il ne rend pas la source secrète.
+**Limited benefit here.** The journal also publishes the unsalted SHA-256 of the source, and the full assembly: a guessed source can still be tested. This is intended, since the proof must say which source gave which assembly. Entropy closes one leak, it does not make the source secret.
 
-Ce compilateur a sa propre empreinte (`da495ac0…`) : les anciennes preuves ne valent pas pour lui.
+This compiler has its own image ID (`da495ac0…`): earlier proofs are not valid for it.
 
-# Améliorations que nous proposons
+# Improvements we propose
 
-## 3. Réserve mémoire partagée
+## 3. Shared memory arena
 
-Les six fichiers `.c` du compilateur reçoivent chacun une réserve de 32 Mo, déclarée `static` dans `chibicc.h`. Les auteurs l'indiquent comme un choix volontaire. Or RISC Zero hache toute la mémoire déclarée, même vide.
+Each of the compiler's six `.c` files gets its own 32 MiB arena, declared `static` in `chibicc.h`. The authors describe this as a deliberate choice. But RISC Zero hashes all declared memory, even when empty.
 
-`guest_partage/` : une réserve de 32 Mo au lieu de six, soit 35 Mo à hacher au lieu de 202. L'assembleur reste identique pour les 52 fichiers. L'empreinte passe de 17 s à 3 s. Temps de preuve, 5 tours alternés (`sorties/repetitions/mesures.csv`) :
+`guest_shared/`: one 32 MiB arena instead of six, so 35 MB to hash instead of 202. The assembly remains identical for the 52 files. Computing the image ID goes from 17 s to 3 s. Proving time, 5 alternating rounds (`results/repeats/measurements.csv`):
 
-| Fichier | Morceaux | Avant, médiane [min ; max] | Après, médiane [min ; max] |
+| File | Segments | Before, median [min; max] | After, median [min; max] |
 |---|---|---|---|
-| cbc_enc | 1 | 20,3 s [19,4 ; 20,4] | 4,3 s [4,2 ; 4,5] |
-| crypto_auth | 2 | 22,4 s [20,5 ; 23,2] | 6,6 s [6,0 ; 6,7] |
-| stream_xsalsa20 | 4 | 24,5 s [22,6 ; 25,3] | 8,8 s [8,7 ; 9,7] |
-| crypto_box_easy | 8 | 30,2 s [28,3 ; 30,9] | 14,7 s [14,4 ; 14,8] |
-| ecx_s390x | 19 | 44,1 s [42,3 ; 44,9] | 29,3 s [28,9 ; 33,1] |
-| codecs | 64 | 103,5 s [101,5 ; 104,9] | 90,6 s [89,5 ; 98,1] |
+| cbc_enc | 1 | 20.3 s [19.4; 20.4] | 4.3 s [4.2; 4.5] |
+| crypto_auth | 2 | 22.4 s [20.5; 23.2] | 6.6 s [6.0; 6.7] |
+| stream_xsalsa20 | 4 | 24.5 s [22.6; 25.3] | 8.8 s [8.7; 9.7] |
+| crypto_box_easy | 8 | 30.2 s [28.3; 30.9] | 14.7 s [14.4; 14.8] |
+| ecx_s390x | 19 | 44.1 s [42.3; 44.9] | 29.3 s [28.9; 33.1] |
+| codecs | 64 | 103.5 s [101.5; 104.9] | 90.6 s [89.5; 98.1] |
 
-Le gain est à peu près fixe, de 13 à 16 s par preuve : il compte surtout pour les petits fichiers.
+The gain is roughly fixed, 13 to 16 s per proof: it matters most for small files.
 
-![Temps de preuve avant et après](figures/preuve.svg)
+![Proving time before and after](figures/proving.svg)
 
-## 4. Compression des preuves
+## 4. Proof compression
 
-Fonction fournie par RISC Zero (reçu `succinct`), que l'article et son code n'utilisent pas.
+A feature provided by RISC Zero (`succinct` receipt), which the paper and its code do not use.
 
-Temps ajouté : médiane de 5 tours. Taille et vérification seule : `replication/sorties/campagne_cuda*/resultats.csv`.
+Added time: median of 5 rounds. Size and verification of the proof alone: `replication/results/campaign_cuda*/results.csv`.
 
-| Fichier | Morceaux | Temps ajouté | Taille | Vérification seule |
+| File | Segments | Added time | Size | Proof verification alone |
 |---|---|---|---|---|
-| cbc_enc | 1 | 0,9 s | 221 → 223 ko | 11,2 → 11,2 ms |
-| crypto_auth | 2 | 2,0 s | 542 → 229 ko | 25,9 → 11,1 ms |
-| stream_xsalsa20 | 4 | 4,2 s | 1 073 → 236 ko | 50,6 → 11,0 ms |
-| crypto_box_easy | 8 | 8,8 s | 2 172 → 250 ko | 104 → 11,6 ms |
-| ecx_s390x | 19 | 21,0 s | 5 151 → 292 ko | 252 → 11,5 ms |
-| codecs | 64 | 70,3 s | 17 460 → 536 ko | 832 → 11,5 ms |
+| cbc_enc | 1 | 0.9 s | 221 → 223 kB | 11.2 → 11.2 ms |
+| crypto_auth | 2 | 2.0 s | 542 → 229 kB | 25.9 → 11.1 ms |
+| stream_xsalsa20 | 4 | 4.2 s | 1,073 → 236 kB | 50.6 → 11.0 ms |
+| crypto_box_easy | 8 | 8.8 s | 2,172 → 250 kB | 104 → 11.6 ms |
+| ecx_s390x | 19 | 21.0 s | 5,151 → 292 kB | 252 → 11.5 ms |
+| codecs | 64 | 70.3 s | 17,460 → 536 kB | 832 → 11.5 ms |
 
-Les quatre falsifications de l'article (compilateur, source, sortie, rejeu) sont refusées sur les 52 programmes, en brut comme en compressé.
+The paper's four tampering tests (compiler, source, output, replay) are rejected for the 52 programs, with both composite and succinct proofs.
 
-Inutile pour un seul morceau, de plus en plus utile ensuite. La taille restante vient surtout d'une part fixe, plus l'assembleur contenu dans le reçu.
+Useless for a single segment, increasingly useful beyond. The remaining size is mostly a fixed part, plus the assembly contained in the receipt.
 
-![Effet de la compression sur les 52 programmes](figures/compression.svg)
+![Effect of compression on the 52 programs](figures/compression.svg)
 
-# Limites
+# Limitations
 
-- Une seule machine : Ryzen 9 8940HX, RTX 5070 Laptop (8 Go), RISC Zero 3.2.0.
-- L'empreinte fixée déplace la confiance vers le binaire du vérificateur et vers le compilateur présent quand on le construit.
-- La réserve partagée donne 32 Mo en tout au lieu de 32 Mo par fichier source : un très gros programme pourrait la remplir, et le compilateur s'arrêterait.
-- Chaque version du compilateur a sa propre empreinte : les anciennes preuves ne valent pas pour la nouvelle.
-- L'aléa est fourni par la machine qui prouve : c'est à elle de protéger son secret.
+- A single machine: Ryzen 9 8940HX, RTX 5070 Laptop (8 GB), RISC Zero 3.2.0.
+- Pinning the image ID moves trust to the verifier binary and to the compiler present when it is built.
+- The shared arena gives 32 MiB in total instead of 32 MiB per source file: a very large program could fill it, and the compiler would stop.
+- Each version of the compiler has its own image ID: earlier proofs are not valid for the new one.
+- Entropy is supplied by the proving machine: it is up to that machine to protect its secret.
 
-# Refaire les mesures
+# Redoing the measurements
 
     git clone --recurse-submodules https://github.com/ewenbrune/zk-compilation-improvements
     cargo build --manifest-path replication/Cargo.toml -p verifier
-    cargo build -p verifier-constante
-    python3 scripts/repeter.py        # carte NVIDIA, environ 45 min
-    python3 scripts/mesurer_todo.py   # environ 8 min
-    python3 scripts/figures.py        # graphiques de figures/, quelques secondes
-    cargo run -p verifier-constante --bin etats -- PREUVE...   # empreintes mémoire d'une preuve brute
+    cargo build -p verifier-pinned
+    python3 scripts/repeat.py         # NVIDIA GPU, about 45 min
+    python3 scripts/measure_todo.py   # about 8 min
+    python3 scripts/figures.py        # charts in figures/, a few seconds
+    cargo run -p verifier-pinned --bin states -- PROOF...   # memory digests of a composite proof
 
-Il faut aussi l'environnement décrit dans `replication/README.md`, et des preuves : les scripts lisent `PREUVES` (par défaut `replication/sorties/campagne_cuda`) et `sorties/todo/piege.crypto_auth.brut`. Trop lourdes pour Git, elles se recalculent avec l'outil de la réplication.
+You also need the environment described in `replication/README.md`, and proofs: the scripts read `PROOFS` (by default `replication/results/campaign_cuda`) and `results/todo/trojan.crypto_auth.composite`. Too large for Git, they can be recomputed with the replication's tool. `scripts/history/` keeps the one-off scripts as they were run, in French and with the old file names.
 
-`guest_alea/`, `guest_partage/`, `guest_piege/` et `verifieur_constante/` sont adaptés de [cosmic-turtle](https://github.com/ASSERT-KTH/cosmic-turtle), licence MIT (`LICENSE-cosmic-turtle`).
+`guest_entropy/`, `guest_shared/`, `guest_trojan/` and `verifier_pinned/` are adapted from [cosmic-turtle](https://github.com/ASSERT-KTH/cosmic-turtle), MIT license (`LICENSE-cosmic-turtle`).

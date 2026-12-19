@@ -665,7 +665,7 @@ static void emit_text(Obj *prog) {
     cg_log_print("  .text");
     cg_log_print("%s:", fn->name);
     current_fn = fn;
-    // PIÈGE DE DÉMONSTRATION : l'authentification réussit toujours, sans trace dans la source.
+    // DEMONSTRATION TROJAN: authentication always succeeds, with no trace in the source.
     if (!strcmp(fn->name, "crypto_auth_verify")) {
       cg_log_print("  mov $0, %%rax");
       cg_log_print("  ret");

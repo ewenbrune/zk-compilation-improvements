@@ -1,0 +1,13 @@
+December 19, 2026, GPU only used by this test, guest = original, guest_entropy = with entropy. Assembly: 52 identical of 52.
+1 guest proving_s=21.67 user_cycles=699155 segments=2 
+1 guest_entropy proving_s=21.09 user_cycles=699234 segments=2 
+2 guest proving_s=21.03 user_cycles=699155 segments=2 
+2 guest_entropy proving_s=20.98 user_cycles=699234 segments=2 
+3 guest proving_s=20.98 user_cycles=699155 segments=2 
+3 guest_entropy proving_s=21.25 user_cycles=699234 segments=2 
+
+Digest of the memory at the end of each segment (other proofs of crypto_auth, program states):
+guest.1.composite: 472d2b6f70d311a8 a3acc27117418996
+guest.2.composite: 472d2b6f70d311a8 a3acc27117418996
+guest_entropy.1.composite: 956e3b8a6dee4fb9 a3acc27117418996
+guest_entropy.2.composite: 84b5f66aa5c74ba5 a3acc27117418996

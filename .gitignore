@@ -1,11 +1,10 @@
-# Sorties de compilation ; seuls les binaires exacts des guests et leur empreinte sont gardés.
+# Build outputs; only the exact guest binaries and their image IDs are kept.
 target/
 guest*/out/obj/
 guest*/out/platform/*
 !guest*/out/platform/platform.h
-# Preuves : trop lourdes pour Git, elles sont dans l'archive de la release.
-*.brut
-*.court
+# Proofs: too large for Git.
+*.composite
+*.succinct
 *.receipt.bin
-SHA256SUMS.sauvegarde
 Cargo.lock.cpu

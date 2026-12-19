@@ -23,8 +23,8 @@ fn main() -> anyhow::Result<()> {
     let assembly_path = std::env::var("VC_ASSEMBLY").unwrap_or_else(|_| "program.s".into());
 
 
-    // Empreinte du compilateur, fixée par build.rs.
-    let consensus_id: risc0_zkvm::Digest = hex::decode(env!("EMPREINTE"))?.as_slice().try_into()?;
+    // Image ID of the compiler, pinned by build.rs.
+    let consensus_id: risc0_zkvm::Digest = hex::decode(env!("PINNED_IMAGE_ID"))?.as_slice().try_into()?;
 
     // Read receipt from file and verify it
     let receipt_bytes_1 = fs::read(&receipt_path)?;
