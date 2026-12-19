@@ -338,7 +338,8 @@ The verifier's gain is paid by the prover, once per proof. The cost depends on t
 **Security limits.**
 - Pinning moves trust to the verifier binary and to the compiler present when it is built.
 - Entropy is supplied by the proving machine, which must keep it secret.
-- A proof shows which compiler ran, not that this compiler is correct.
+- A proof shows which compiler ran, not that this compiler is correct or free of backdoors. Diverse double-compiling [2] addresses that separate question.
+- The proof stops at the assembly. The assembler, the linker and tools such as `strip`, which can also carry an attack [3], are not covered.
 
 **Practical limits.**
 - The shared arena gives 32 MiB in total instead of 32 MiB per source file. A very large program could fill it, and the compiler would stop.
@@ -347,7 +348,19 @@ The verifier's gain is paid by the prover, once per proof. The cost depends on t
 
 This report has not been reviewed by the authors of the original study.
 
-## 9. Reproducing the results
+## 9. Related work
+
+A wider review is given in the [replication report](https://github.com/ewenbrune/zk-compilation-replication/blob/main/RESULTS.md#7-related-work). We only discuss here what bears on the improvements. The figures are those reported by the cited authors, and we read most of these works only in part.
+
+**Pinned identities.** Ron et al. [4] already check proofs of execution against a list of approved program identities, stored in a smart contract. I1 applies the same principle to the compiler.
+
+**Hardware alternative.** Attested builds [5] add about 14 % to the build time, on projects as large as LLVM Clang. Our best version makes verification fast, but creating a proof still takes from about 20 s to 3 min for a single C file. Its advantage is that it does not require trust in a hardware manufacturer.
+
+**Possible speed-up of the prover.** Gassmann et al. [6] report that standard compiler optimization levels improve the performance of zero-knowledge virtual machines, RISC Zero included, by more than 40 %. The authors' `Makefile` and our build script both compile ChibiCC without any optimization option. Enabling one is a natural next step. We have not tested it, and it would change the image ID.
+
+**Proving more than provenance.** Attestable Audit [7] binds one source digest to both a build and the results of automated audits, inside hardware enclaves. Fang et al. [8] prove the result of a static analysis without revealing the program. We found no work that combines proved compilation and proved tests of the same source in a zero-knowledge virtual machine.
+
+## 10. Reproducing the results
 
 Set up the environment described in [`replication/README.md`](https://github.com/ewenbrune/zk-compilation-replication), then:
 
@@ -378,6 +391,20 @@ The modified compilers (I2 and I3) are provided as binaries. After changing thei
 
 The proofs are too large for Git. The scripts read them from `PROOFS` (by default `replication/results/campaign_cuda`) and `results/todo/trojan.crypto_auth.composite`; for `measure_best.py` and `test_forgery.py`, `PROOFS` is the parent folder of the two campaigns (by default `replication/results`). They can be recomputed with the tool.
 
-## Reference
+## References
 
 [1] Ron and Monperrus, "Verifiable Provenance of Software Artifacts with Zero-Knowledge Compilation", [arXiv:2602.11887v1](https://arxiv.org/abs/2602.11887), 2026. Code: [ASSERT-KTH/cosmic-turtle](https://github.com/ASSERT-KTH/cosmic-turtle).
+
+[2] Wheeler, "Countering Trusting Trust through Diverse Double-Compiling", ACSAC 2005, [doi:10.1109/CSAC.2005.17](https://doi.org/10.1109/csac.2005.17).
+
+[3] Malka, Sharma, Monperrus, Zacchiroli and Zimmermann, "Trusting-Trust Attack against an Entire Linux Distribution through Binary Manipulation", [arXiv:2607.24888](https://arxiv.org/abs/2607.24888), 2026.
+
+[4] Ron, He and Monperrus, "Proving and Rewarding Client Diversity to Strengthen Resilience of Blockchain Networks", [arXiv:2411.18401](https://arxiv.org/abs/2411.18401), 2024.
+
+[5] Hugenroth, Lins, Mayrhofer and Beresford, "Attestable Builds: Compiling Verifiable Binaries on Untrusted Systems using Trusted Execution Environments", CCS 2025, [arXiv:2505.02521](https://arxiv.org/abs/2505.02521).
+
+[6] Gassmann, Chaliasos, Sotiropoulos and Su, "Evaluating Compiler Optimization Impacts on zkVM Performance", [arXiv:2508.17518](https://arxiv.org/abs/2508.17518), 2025.
+
+[7] Imamura, "Attestable Audit: Property-Based Attestation for Proprietary Workloads without Artifact Disclosure", [arXiv:2610.04480](https://arxiv.org/abs/2610.04480), 2026.
+
+[8] Fang, Darais, Near and Zhang, "Zero Knowledge Static Program Analysis", CCS 2021, [doi:10.1145/3460120.3484795](https://doi.org/10.1145/3460120.3484795).
