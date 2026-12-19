@@ -34,6 +34,8 @@ En répliquant l'article, nous avons cherché pourquoi la vérification prend en
 
 Le gain est constant, environ 32 s par vérification, quelle que soit la preuve.
 
+![Temps de vérification avant et après](figures/verification.svg)
+
 **Effet sur la sécurité.** `guest_piege/` est un compilateur piégé **de démonstration** : il fait toujours réussir `crypto_auth_verify`, sans trace dans la source. Un essai par cas, sur `crypto_auth` :
 
 | Cas | Avant | Après |
@@ -83,6 +85,8 @@ Les six fichiers `.c` du compilateur reçoivent chacun une réserve de 32 Mo, d�
 
 Le gain est à peu près fixe, de 13 à 16 s par preuve : il compte surtout pour les petits fichiers.
 
+![Temps de preuve avant et après](figures/preuve.svg)
+
 ## 4. Compression des preuves
 
 Fonction fournie par RISC Zero (reçu `succinct`), que l'article et son code n'utilisent pas.
@@ -102,6 +106,8 @@ Les quatre falsifications de l'article (compilateur, source, sortie, rejeu) sont
 
 Inutile pour un seul morceau, de plus en plus utile ensuite. La taille restante vient surtout d'une part fixe, plus l'assembleur contenu dans le reçu.
 
+![Effet de la compression sur les 52 programmes](figures/compression.svg)
+
 # Limites
 
 - Une seule machine : Ryzen 9 8940HX, RTX 5070 Laptop (8 Go), RISC Zero 3.2.0.
@@ -117,6 +123,7 @@ Inutile pour un seul morceau, de plus en plus utile ensuite. La taille restante 
     cargo build -p verifier-constante
     python3 scripts/repeter.py        # carte NVIDIA, environ 45 min
     python3 scripts/mesurer_todo.py   # environ 8 min
+    python3 scripts/figures.py        # graphiques de figures/, quelques secondes
     cargo run -p verifier-constante --bin etats -- PREUVE...   # empreintes mémoire d'une preuve brute
 
 Il faut aussi l'environnement décrit dans `replication/README.md`, et des preuves : les scripts lisent `PREUVES` (par défaut `replication/sorties/campagne_cuda`) et `sorties/todo/piege.crypto_auth.brut`. Trop lourdes pour Git, elles se recalculent avec l'outil de la réplication.

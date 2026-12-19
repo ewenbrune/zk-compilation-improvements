@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 370" width="820" height="370" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#666666"><rect width="820" height="370" fill="#fff"/>
+<text x="20" y="28" font-size="15" font-weight="700" fill="#191919">Empreinte fixée : temps de vérification complet</text><text x="20" y="47">Barre : médiane de 5 essais (1 seul pour « avant » en compressé). Trait : minimum et maximum.</text>
+<rect x="20" y="64" width="11" height="11" rx="2" fill="#257de0"/><text x="37" y="74" fill="#191919">Avant (empreinte recalculée)</text><rect x="240" y="64" width="11" height="11" rx="2" fill="#f47230"/><text x="257" y="74" fill="#191919">Après (empreinte fixée)</text>
+<path d="M190.0 96v224" stroke="#e7e7e7"/><text x="190.0" y="337" text-anchor="middle">0</text>
+<path d="M330.0 96v224" stroke="#e7e7e7"/><text x="330.0" y="337" text-anchor="middle">10</text>
+<path d="M470.0 96v224" stroke="#e7e7e7"/><text x="470.0" y="337" text-anchor="middle">20</text>
+<path d="M610.0 96v224" stroke="#e7e7e7"/><text x="610.0" y="337" text-anchor="middle">30</text>
+<path d="M750.0 96v224" stroke="#e7e7e7"/><text x="750.0" y="337" text-anchor="middle">40</text>
+<text x="470.0" y="356" text-anchor="middle">Temps (s)</text>
+<text x="180" y="127" text-anchor="end" fill="#191919">crypto_auth, brute</text>
+<path d="M190 104h444.1q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-444.1z" fill="#257de0"/>
+<path d="M635.8 113H641.0m0 -4v8M635.8 109v8" stroke="#191919" fill="none"/>
+<text x="648.0" y="117" fill="#191919">32,0 s</text>
+<path d="M190 124h0.8q0.8 0 0.8 0.8v16.5q0 0.8 -0.8 0.8h-0.8z" fill="#f47230"/>
+<text x="197.8" y="137" fill="#191919">0,06 s</text>
+<text x="180" y="183" text-anchor="end" fill="#191919">crypto_auth, compressée</text>
+<path d="M190 160h440.2q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-440.2z" fill="#257de0"/>
+<text x="641.2" y="173" fill="#191919">31,7 s</text>
+<path d="M190 180h0.8q0.8 0 0.8 0.8v16.5q0 0.8 -0.8 0.8h-0.8z" fill="#f47230"/>
+<text x="197.4" y="193" fill="#191919">0,03 s</text>
+<text x="180" y="239" text-anchor="end" fill="#191919">codecs, brute</text>
+<path d="M190 216h467.3q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-467.3z" fill="#257de0"/>
+<path d="M658.6 225H665.7m0 -4v8M658.6 221v8" stroke="#191919" fill="none"/>
+<text x="672.7" y="229" fill="#191919">33,7 s</text>
+<path d="M190 236h21.1q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-21.1z" fill="#f47230"/>
+<text x="222.3" y="249" fill="#191919">1,80 s</text>
+<text x="180" y="295" text-anchor="end" fill="#191919">codecs, compressée</text>
+<path d="M190 272h440.8q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-440.8z" fill="#257de0"/>
+<text x="641.8" y="285" fill="#191919">31,8 s</text>
+<path d="M190 292h0.8q0.8 0 0.8 0.8v16.5q0 0.8 -0.8 0.8h-0.8z" fill="#f47230"/>
+<text x="197.4" y="305" fill="#191919">0,03 s</text></svg>

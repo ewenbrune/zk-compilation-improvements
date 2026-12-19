@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 482" width="820" height="482" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#666666"><rect width="820" height="482" fill="#fff"/>
+<text x="20" y="28" font-size="15" font-weight="700" fill="#191919">Réserve mémoire partagée : temps de preuve</text><text x="20" y="47">Barre : médiane de 5 tours. Trait : minimum et maximum. Entre parenthèses : nombre de morceaux.</text>
+<rect x="20" y="64" width="11" height="11" rx="2" fill="#257de0"/><text x="37" y="74" fill="#191919">Avant (six réserves)</text><rect x="240" y="64" width="11" height="11" rx="2" fill="#f47230"/><text x="257" y="74" fill="#191919">Après (une réserve partagée)</text>
+<path d="M190.0 96v336" stroke="#e7e7e7"/><text x="190.0" y="449" text-anchor="middle">0</text>
+<path d="M283.3 96v336" stroke="#e7e7e7"/><text x="283.3" y="449" text-anchor="middle">20</text>
+<path d="M376.7 96v336" stroke="#e7e7e7"/><text x="376.7" y="449" text-anchor="middle">40</text>
+<path d="M470.0 96v336" stroke="#e7e7e7"/><text x="470.0" y="449" text-anchor="middle">60</text>
+<path d="M563.3 96v336" stroke="#e7e7e7"/><text x="563.3" y="449" text-anchor="middle">80</text>
+<path d="M656.7 96v336" stroke="#e7e7e7"/><text x="656.7" y="449" text-anchor="middle">100</text>
+<path d="M750.0 96v336" stroke="#e7e7e7"/><text x="750.0" y="449" text-anchor="middle">120</text>
+<text x="470.0" y="468" text-anchor="middle">Temps de preuve (s)</text>
+<text x="180" y="127" text-anchor="end" fill="#191919">cbc_enc (1)</text>
+<path d="M190 104h90.6q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-90.6z" fill="#257de0"/>
+<path d="M280.3 113H285.1m0 -4v8M280.3 109v8" stroke="#191919" fill="none"/>
+<text x="292.1" y="117" fill="#191919">20,3 s</text>
+<path d="M190 124h15.9q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-15.9z" fill="#f47230"/>
+<text x="217.8" y="137" fill="#191919">4,3 s</text>
+<text x="180" y="183" text-anchor="end" fill="#191919">crypto_auth (2)</text>
+<path d="M190 160h100.4q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-100.4z" fill="#257de0"/>
+<path d="M285.8 169H298.2m0 -4v8M285.8 165v8" stroke="#191919" fill="none"/>
+<text x="305.2" y="173" fill="#191919">22,4 s</text>
+<path d="M190 180h26.8q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-26.8z" fill="#f47230"/>
+<path d="M217.9 189H221.3m0 -4v8M217.9 185v8" stroke="#191919" fill="none"/>
+<text x="228.3" y="193" fill="#191919">6,6 s</text>
+<text x="180" y="239" text-anchor="end" fill="#191919">stream_xsalsa20 (4)</text>
+<path d="M190 216h110.2q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-110.2z" fill="#257de0"/>
+<path d="M295.3 225H308.2m0 -4v8M295.3 221v8" stroke="#191919" fill="none"/>
+<text x="315.2" y="229" fill="#191919">24,5 s</text>
+<path d="M190 236h37.2q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-37.2z" fill="#f47230"/>
+<path d="M230.7 245H235.1m0 -4v8M230.7 241v8" stroke="#191919" fill="none"/>
+<text x="242.1" y="249" fill="#191919">8,8 s</text>
+<text x="180" y="295" text-anchor="end" fill="#191919">crypto_box_easy (8)</text>
+<path d="M190 272h137.1q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-137.1z" fill="#257de0"/>
+<path d="M322.0 281H334.3m0 -4v8M322.0 277v8" stroke="#191919" fill="none"/>
+<text x="341.3" y="285" fill="#191919">30,2 s</text>
+<path d="M190 292h64.5q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-64.5z" fill="#f47230"/>
+<text x="265.9" y="305" fill="#191919">14,7 s</text>
+<text x="180" y="351" text-anchor="end" fill="#191919">ecx_s390x (19)</text>
+<path d="M190 328h201.7q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-201.7z" fill="#257de0"/>
+<path d="M387.3 337H399.7m0 -4v8M387.3 333v8" stroke="#191919" fill="none"/>
+<text x="406.7" y="341" fill="#191919">44,1 s</text>
+<path d="M190 348h132.8q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-132.8z" fill="#f47230"/>
+<path d="M324.9 357H344.4m0 -4v8M324.9 353v8" stroke="#191919" fill="none"/>
+<text x="351.4" y="361" fill="#191919">29,3 s</text>
+<text x="180" y="407" text-anchor="end" fill="#191919">codecs (64)</text>
+<path d="M190 384h479.1q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-479.1z" fill="#257de0"/>
+<path d="M663.7 393H679.6m0 -4v8M663.7 389v8" stroke="#191919" fill="none"/>
+<text x="686.6" y="397" fill="#191919">103,5 s</text>
+<path d="M190 404h418.7q4.0 0 4.0 4.0v10.0q0 4.0 -4.0 4.0h-418.7z" fill="#f47230"/>
+<path d="M607.8 413H647.8m0 -4v8M607.8 409v8" stroke="#191919" fill="none"/>
+<text x="654.8" y="417" fill="#191919">90,6 s</text></svg>
