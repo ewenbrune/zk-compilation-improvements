@@ -1,0 +1,315 @@
+# Improvements report
+
+**Faster and safer verification for zero-knowledge compilation: four improvements, implemented and measured**
+
+## Abstract
+
+Ron and Monperrus [1] prove, with RISC Zero, that an assembly file was produced by a given compiler from a given source. Our [replication](https://github.com/ewenbrune/zk-compilation-replication) confirmed their main results on 52 programs. It also showed that verification is slow for a reason unrelated to the proof, and that a substituted compiler is accepted. We implement and measure four changes. Two are marked as TODO in the authors' code: pinning the compiler's image ID in the verifier, and adding entropy to the compiler's memory. Two are ours: sharing a single memory arena, and compressing the proofs. Pinning the image ID reduces verification from about 32 s to between 0.03 and 1.8 s and blocks the substitution. The shared arena saves 13 to 16 s per proof. Compression makes verification of the proof nearly constant (about 11 ms), at the cost of about 1.1 s per segment. Entropy closes one information leak, with limited benefit in this setting.
+
+## 1. Overview
+
+| | Change | Origin | What changes | Main effect |
+|---|---|---|---|---|
+| I1 | Pinned image ID | Authors' TODO | Verifier | About 32 s less per verification; substituted compiler rejected |
+| I2 | Entropy in memory | Authors' TODO | Compiler (new image ID) | Memory digest no longer predictable |
+| I3 | Shared memory arena | Ours | Compiler (new image ID) | 13 to 16 s less per proof |
+| I4 | Proof compression | Ours, feature of RISC Zero | Prover | Verification of the proof nearly constant, smaller proofs |
+
+Each change is measured separately: the compiler with entropy keeps the six arenas, and the one with a shared arena has no entropy.
+
+The authors' code contains a third TODO, "Send a ReceiptClaim digest to the host" (`platform/platform.h`). It is inherited from RISC Zero and concerns the combination of several proofs, so it does not apply here.
+
+**Terms.** The *guest* is the program that is proved, here the compiler. Its *image ID* is a hash of its initial memory. RISC Zero cuts an execution into *segments* and proves each one. A *composite* receipt is the list of these proofs; a *succinct* receipt merges them into one.
+
+## 2. Experimental setup
+
+| | |
+|---|---|
+| Machine | AMD Ryzen 9 8940HX, NVIDIA RTX 5070 Laptop (8 GB), Ubuntu 24.04 under WSL2 |
+| Software | RISC Zero 3.2.0, CUDA 12.9.1, versions pinned by `Cargo.lock` |
+| Baseline | The authors' compiler (September 2026) and verifier, commit `35ce353` |
+| Programs | The 52 libsodium and OpenSSL files of the paper; six of them, from 1 to 64 segments, for repeated measurements |
+| Segment limit | 2^19 cycles |
+
+Repeated times are given as medians. For proving times, the two compilers alternate and their order is reversed at each of the five rounds, so that temperature does not favor one of them.
+
+## 3. I1: pinned image ID
+
+### 3.1 Problem
+
+At each run, the authors' verifier reads the compiler from disk and computes its image ID. This has two consequences. First, a memory image of 202 MB is hashed every time, which takes far longer than verifying the proof. Second, the verifier trusts whatever compiler is on disk: an attacker who replaces it, and provides a proof made with the replacement, is accepted.
+
+### 3.2 Implementation
+
+The image ID is computed once, when the verifier is *built*, and becomes a constant of the program. In Rust, Cargo runs the file `build.rs` before compiling, and this file can pass values to the code. Ours contains (`verifier_pinned/build.rs`, comments added):
+
+```rust
+println!("cargo:rerun-if-changed={guest}");       // recompute only if the compiler changes
+let elf = std::fs::read(guest).expect("compile the guest first");
+let id = risc0_zkvm::compute_image_id(&ProgramBinary::new(&elf, V1COMPAT_ELF).encode()).unwrap();
+println!("cargo:rustc-env=PINNED_IMAGE_ID={id}"); // read in the verifier with env!
+```
+
+In the verifier, one line replaces the reading and hashing of the compiler (`verifier_pinned/src/main.rs`):
+
+```rust
+// Before
+let guest_elf = fs::read("./guest/out/main")?;
+let program_binary = ProgramBinary::new(&guest_elf, V1COMPAT_ELF);
+let consensus_elf = program_binary.encode();
+let consensus_id = compute_image_id(&consensus_elf)?;
+
+// After
+let consensus_id: risc0_zkvm::Digest = hex::decode(env!("PINNED_IMAGE_ID"))?.as_slice().try_into()?;
+```
+
+The checks that follow are unchanged. In `Cargo.toml`, `risc0-zkvm`, `risc0-binfmt` and `risc0-zkos-v1compat` must be listed in `[build-dependencies]`, since `build.rs` uses them. The build script must also be optimized, otherwise it takes about 5 min:
+
+```toml
+[profile.dev.build-override]
+opt-level = 3
+```
+
+### 3.3 Results
+
+| Proof | Before | After |
+|---|---|---|
+| crypto_auth, composite | 32.0 s | 0.058 s |
+| codecs, composite | 33.7 s | 1.80 s |
+| crypto_auth, succinct | 31.7 s (1 run) | 0.026 s |
+| codecs, succinct | 31.8 s (1 run) | 0.028 s |
+
+*Table 1. Time of the whole verification program, median of 5 runs unless stated (`results/todo/measurements.txt`).*
+
+![Verification time before and after](figures/verification.svg)
+
+*Figure 1. Verification time before and after pinning the image ID.*
+
+The gain is constant, about 32 s per verification, because the removed computation does not depend on the proof.
+
+To evaluate security, we built a trojaned compiler, **for demonstration only** (`guest_trojan/`). It makes `crypto_auth_verify` always succeed, with no trace in the source.
+
+| Scenario | Before | After |
+|---|---|---|
+| Honest proof (control) | accepted | accepted |
+| Modified source | rejected | rejected |
+| Compiler replaced on disk, with a proof made with it | **accepted** | rejected |
+| Proof from the trojaned compiler, disk intact | rejected | rejected |
+
+*Table 2. Outcome of each scenario on `crypto_auth`, one run per case. The substituted compiler gives the same outcomes with a succinct proof (`results/todo/succinct_attacks.txt`).*
+
+## 4. I2: entropy in the compiler's memory
+
+### 4.1 Problem
+
+A composite receipt publishes a digest of the memory at the end of each segment. Without entropy, this digest depends only on the source and the compiler, so it can be used to test a guess about a secret source. RISC Zero adds 128 bits of entropy when Rust guests start. The authors' compiler, written in C, does not.
+
+### 4.2 Implementation
+
+At the place of the TODO, the guest asks the host for 256 random bits and keeps them in memory (`guest_entropy/main.c`):
+
+```c
+extern void sys_rand(uint32_t *buffer, size_t words);   // system call provided by RISC Zero
+static uint32_t entropy[8];                             // 8 words of 32 bits
+
+int main() {
+  init_allocator();
+  sys_rand(entropy, 8);                                 // replaces the TODO
+```
+
+The compiler never reads these values, so they cannot influence the assembly. They only change the content of memory, hence its digest. No option is needed on the prover side. This compiler has its own image ID, `da495ac0…`.
+
+### 4.3 Results
+
+| Check | Without entropy | With entropy |
+|---|---|---|
+| Digest after the first segment, two proofs of `crypto_auth` | identical | different |
+| Assembly | reference | identical for the 52 programs |
+| Proving time of `crypto_auth`, median of 3 | 21.0 s | 21.1 s |
+| User cycles | 699,155 | 699,234 |
+
+*Table 3. Effect of entropy (`results/entropy/measurements.txt`).*
+
+The digest after the last segment is the same in every case, even from one compiler to the other: it does not depend on the source.
+
+**Limited benefit here.** The journal also publishes the unsalted SHA-256 of the source and the full assembly, so a guessed source can still be tested. This is intended, since the proof must state which source gave which assembly. Entropy closes one leak; it does not make the source secret.
+
+## 5. I3: shared memory arena
+
+### 5.1 Problem
+
+The compiler takes its memory from a 32 MiB arena declared `static` in `chibicc.h`. In C, a `static` variable in a header is duplicated in each file that includes it: the six `.c` files reserve 192 MiB in total. The authors describe this as a deliberate choice. But RISC Zero hashes all declared memory, even when empty, both to compute the image ID and at each proof.
+
+### 5.2 Implementation
+
+The header now only *declares* the arena, and a single file *defines* it:
+
+```c
+// guest_shared/chibicc.h, included by the six files ("static" becomes "extern")
+extern unsigned char __arena_buffer[32 * 1024 * 1024];
+extern size_t __arena_offset;
+
+// guest_shared/main.c, only once
+unsigned char __arena_buffer[32 * 1024 * 1024];
+size_t __arena_offset;
+```
+
+The allocator itself is unchanged: the six files now draw from the same arena. The memory image goes from 202 to 35 MB.
+
+### 5.3 Results
+
+The assembly remains identical for the 52 programs. Computing the image ID goes from 17 to 3 s.
+
+| File | Segments | Before, median [min; max] | After, median [min; max] |
+|---|---|---|---|
+| cbc_enc | 1 | 20.3 s [19.4; 20.4] | 4.3 s [4.2; 4.5] |
+| crypto_auth | 2 | 22.4 s [20.5; 23.2] | 6.6 s [6.0; 6.7] |
+| stream_xsalsa20 | 4 | 24.5 s [22.6; 25.3] | 8.8 s [8.7; 9.7] |
+| crypto_box_easy | 8 | 30.2 s [28.3; 30.9] | 14.7 s [14.4; 14.8] |
+| ecx_s390x | 19 | 44.1 s [42.3; 44.9] | 29.3 s [28.9; 33.1] |
+| codecs | 64 | 103.5 s [101.5; 104.9] | 90.6 s [89.5; 98.1] |
+
+*Table 4. Proving time, five alternating rounds (`results/repeats/measurements.csv`).*
+
+![Proving time before and after](figures/proving.svg)
+
+*Figure 2. Proving time with six arenas and with one shared arena.*
+
+The gain is roughly fixed, 13 to 16 s per proof, so it matters most for small files: almost five times faster for `cbc_enc`, 12 % for `codecs`.
+
+## 6. I4: proof compression
+
+### 6.1 Principle
+
+Compression is a feature of RISC Zero that the paper and its code do not use. It relies on *recursion*: instead of keeping all the segment proofs, the prover proves that it has verified them. In RISC Zero 3.2.0, each segment proof is first converted to a common format (*lift*), then merged with the result so far (*join*), until a single proof remains. For *n* segments, this makes *n* lifts and *n* − 1 joins. The journal and the claim are unchanged: the compressed proof states exactly the same thing.
+
+### 6.2 Enabling compression
+
+Compression is **not** enabled by default: `prove` uses `ProverOpts::default()`, which produces a composite receipt. There are two ways to obtain a succinct one.
+
+**Option A: in one step, when proving.** This is the simplest way to adapt the authors' prover. Two lines change; `host_succinct/` is their prover with this change.
+
+```rust
+use risc0_zkvm::{default_prover, ExecutorEnv, ProverOpts};   // ProverOpts added
+
+// Before: composite receipt
+let receipt = prover.prove(env, &consensus_elf)?.receipt;
+
+// After: succinct receipt
+let receipt = prover.prove_with_opts(env, &consensus_elf, &ProverOpts::succinct())?.receipt;
+```
+
+**Option B: afterwards, on an existing composite receipt.** The compilation is not proved again. Our measurements use this way, to time compression separately (simplified from `replication/tool/src/main.rs`):
+
+```rust
+let receipt: Receipt = bincode::deserialize(&fs::read("proof.composite")?)?;
+let succinct = default_prover().compress(&ProverOpts::succinct(), &receipt)?;
+fs::write("proof.succinct", bincode::serialize(&succinct)?)?;
+```
+
+From the command line, in the folder `replication/`:
+
+```bash
+tool prove program.c 19 proof.composite      # 19: segments of at most 2^19 cycles
+tool compress proof.composite proof.succinct
+tool verify program.c proof.succinct 21      # 21: number of timed runs
+```
+
+**The verifier does not change.** `receipt.verify(image_id)` handles both kinds of receipt. We checked that a proof made by `host_succinct` is accepted by the authors' verifier and by ours, and contains the same assembly.
+
+The settings involved are the following.
+
+| Setting | Where | Role |
+|---|---|---|
+| `ProverOpts::composite()` | Prover | Default: one proof per segment |
+| `ProverOpts::succinct()` | Prover | Compressed proof, used here |
+| `ProverOpts::groth16()` | Prover | Even smaller proof, a few hundred bytes according to RISC Zero. Requires Docker. Not tested here |
+| `hashfn` | `ProverOpts` | Hash function of the proof, `poseidon2` in all these presets. Left unchanged |
+| `segment_limit_po2(19)` | `ExecutorEnv` | Maximum segment length, as a power of two (default: 20). One less roughly halves the prover's memory, according to RISC Zero, but gives more segments to merge |
+| `cuda` | Cargo feature of `risc0-zkvm` | Proves and compresses on the NVIDIA GPU, inside the program. Without it, and without the `prove` feature, the external program `r0vm` does the work |
+| `disable-dev-mode` | Cargo feature of `risc0-zkvm` | Forbids development mode, in which receipts are fake. `host_succinct` does not set it: make sure that the variable `RISC0_DEV_MODE` is not set |
+
+Our tool passes the GPU feature on to RISC Zero, and a script provides the CUDA paths:
+
+```toml
+[features]
+cuda = ["risc0-zkvm/cuda"]
+```
+
+```bash
+replication/scripts/build_cuda.sh   # cargo build --release -p tool --features cuda
+```
+
+### 6.3 Results
+
+| File | Segments | Added time | Size | Verification of the proof alone |
+|---|---|---|---|---|
+| cbc_enc | 1 | 0.9 s | 221 → 223 kB | 11.2 → 11.2 ms |
+| crypto_auth | 2 | 2.0 s | 542 → 229 kB | 25.9 → 11.1 ms |
+| stream_xsalsa20 | 4 | 4.2 s | 1,073 → 236 kB | 50.6 → 11.0 ms |
+| crypto_box_easy | 8 | 8.8 s | 2,172 → 250 kB | 104 → 11.6 ms |
+| ecx_s390x | 19 | 21.0 s | 5,151 → 292 kB | 252 → 11.5 ms |
+| codecs | 64 | 70.3 s | 17,460 → 536 kB | 832 → 11.5 ms |
+
+*Table 5. Effect of compression. Added time: median of five rounds. Size and verification: `replication/results/campaign_cuda*/results.csv`.*
+
+![Effect of compression on the 52 programs](figures/compression.svg)
+
+*Figure 3. Effect of compression on the 52 programs, by number of segments.*
+
+On the 52 programs, the added time grows linearly with the number of segments *n*: 0.5 s + 1.12 s × *n* (least squares, R² = 0.999). This is consistent with one lift and about one join per segment. In total, the proofs go from 80.3 to 12.8 MB, for 359 s of compression added to 1,364 s of proving (26 % more). The remaining size is mostly a fixed part, plus the assembly, which the receipt contains in full.
+
+The four tampering scenarios of the paper (compiler, source, output, replay) are rejected for the 52 programs, with composite and succinct proofs alike. Compression does not block a compiler replaced on disk, since it does not change what the proof states: only I1 does.
+
+**When to use it.** Compression is useless for a single segment. Beyond that, it spends prover time once, to save space and verification time at each use of the proof. Its effect on verification is only visible with I1: otherwise the fixed 32 s dominate.
+
+## 7. Threats to validity
+
+**Internal validity.** All measurements come from one laptop. The security scenarios of Table 2 were run once per case, the succinct verifications "before" once, and the entropy times three times. The regression uses one measurement per program.
+
+**External validity.** The substituted compiler was tested only on `crypto_auth`. The changes were evaluated on 52 cryptographic source files and one small compiler; a larger compiler would give more segments.
+
+**Security limits.**
+- Pinning moves trust to the verifier binary and to the compiler present when it is built.
+- Entropy is supplied by the proving machine, which must keep it secret.
+- A proof shows which compiler ran, not that this compiler is correct.
+
+**Practical limits.**
+- The shared arena gives 32 MiB in total instead of 32 MiB per source file. A very large program could fill it, and the compiler would stop.
+- I2 and I3 modify the compiler, hence its image ID: earlier proofs are not valid for the new compiler, and the pinned verifier must be rebuilt for it.
+- The four changes were not measured together.
+
+This report has not been reviewed by the authors of the original study.
+
+## 8. Reproducing the results
+
+Set up the environment described in [`replication/README.md`](https://github.com/ewenbrune/zk-compilation-replication), then:
+
+```bash
+git clone --recurse-submodules https://github.com/ewenbrune/zk-compilation-improvements
+cd zk-compilation-improvements
+export CARGO_TARGET_DIR=$PWD/target COSMIC=/path/to/cosmic-turtle TOOL=/path/to/tool
+
+# The authors' verifier, ours (I1), and the prover with compression (I4)
+cargo build --manifest-path replication/Cargo.toml -p verifier
+cargo build -p verifier-pinned -p host-succinct
+
+# A compressed proof in one step, then its verification
+export VC_INPUT=$COSMIC/libsodium-programs/crypto_hash.c VC_RECEIPT=/tmp/proof.bin VC_ASSEMBLY=/tmp/out.s
+(cd replication && ../target/debug/host-succinct)   # reads guest/out/main
+target/debug/verifier-pinned
+
+# Measurements
+python3 scripts/repeat.py         # NVIDIA GPU, about 45 min
+python3 scripts/measure_todo.py   # about 8 min
+python3 scripts/figures.py        # figures, a few seconds
+cargo run -p verifier-pinned --bin states -- PROOF   # memory digests of a composite proof
+```
+
+The modified compilers (I2 and I3) are provided as binaries. After changing their C code, rebuild them with `RISCV_GCC=/path/to/riscv32-unknown-elf-gcc replication/scripts/build_guest.sh guest_shared`. To prove with one of them, give our tool the absolute path of its binary in the variable `GUEST`.
+
+The proofs are too large for Git. The scripts read them from `PROOFS` (by default `replication/results/campaign_cuda`) and `results/todo/trojan.crypto_auth.composite`; they can be recomputed with the tool.
+
+## Reference
+
+[1] Ron and Monperrus, "Verifiable Provenance of Software Artifacts with Zero-Knowledge Compilation", [arXiv:2602.11887v1](https://arxiv.org/abs/2602.11887), 2026. Code: [ASSERT-KTH/cosmic-turtle](https://github.com/ASSERT-KTH/cosmic-turtle).

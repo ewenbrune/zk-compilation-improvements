@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["verifier_pinned"]
+members = ["verifier_pinned", "host_succinct"]
 exclude = ["replication"]
 
 [profile.dev]

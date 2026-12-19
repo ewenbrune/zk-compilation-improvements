@@ -1,0 +1,11 @@
+[package]
+name = "host-succinct"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+anyhow = "1.0"
+bincode = "1"
+risc0-binfmt = { version = "=3.0.6", default-features = false }
+risc0-zkos-v1compat = "=2.2.3"
+risc0-zkvm = { version = "=3.2.0", default-features = false, features = ["client"] }
