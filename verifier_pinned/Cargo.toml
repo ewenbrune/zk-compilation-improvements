@@ -6,7 +6,7 @@ edition = "2021"
 
 [dependencies]
 anyhow = "1.0"
-risc0-zkvm = { version = "=3.2.0", default-features = false, features = ["client"] }
+risc0-zkvm = { version = "=3.2.0", default-features = false, features = ["client", "disable-dev-mode"] }
 risc0-binfmt = { version = "=3.0.6", default-features = false }
 risc0-zkos-v1compat = "=2.2.3"
 bytemuck = "1.15"

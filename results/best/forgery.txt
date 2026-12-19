@@ -1,0 +1,10 @@
+verifier | fake receipt | RISC0_DEV_MODE unset | rejected | Error: verification indicates proof is invalid
+verifier | honest receipt | RISC0_DEV_MODE unset | ACCEPTED | 
+verifier | fake receipt | RISC0_DEV_MODE =1 | ACCEPTED | INVENTED ASSEMBLY
+verifier | honest receipt | RISC0_DEV_MODE =1 | ACCEPTED | 
+verifier-pinned | fake receipt | RISC0_DEV_MODE unset | rejected | Error: verification indicates proof is invalid
+verifier-pinned | honest receipt | RISC0_DEV_MODE unset | ACCEPTED | 
+verifier-pinned | fake receipt | RISC0_DEV_MODE =1 | rejected | zkVM: Inconsistent settings -- please resolve. The RISC0_DEV_MODE environment variable is 
+verifier-pinned | honest receipt | RISC0_DEV_MODE =1 | rejected | zkVM: Inconsistent settings -- please resolve. The RISC0_DEV_MODE environment variable is 
+verifier-pinned | crypto_auth, succinct, one bit changed at random | 0 accepted of 1000
+verifier-pinned | codecs, succinct, one bit changed at random | 0 accepted of 1000

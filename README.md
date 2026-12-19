@@ -16,6 +16,7 @@ Four improvements to the zero-knowledge compilation of Ron and Monperrus ([arXiv
 | | Paper's version | Best version |
 |---|---|---|
 | Compiler replaced on disk | accepted | rejected |
+| Fake proof, with `RISC0_DEV_MODE=1` | accepted | rejected |
 | Complete verification | 32 to 34 s | about 0.03 s |
 | Proofs of the 52 programs | 80.3 MB | 12.8 MB |
 | Time to create them | 1,364 s | 1,723 s |

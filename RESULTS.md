@@ -227,7 +227,7 @@ The settings involved are the following.
 | `hashfn` | `ProverOpts` | Hash function of the proof, `poseidon2` in all these presets. Left unchanged |
 | `segment_limit_po2(19)` | `ExecutorEnv` | Maximum segment length, as a power of two (default: 20). One less roughly halves the prover's memory, according to RISC Zero, but gives more segments to merge |
 | `cuda` | Cargo feature of `risc0-zkvm` | Proves and compresses on the NVIDIA GPU, inside the program. Without it, and without the `prove` feature, the external program `r0vm` does the work |
-| `disable-dev-mode` | Cargo feature of `risc0-zkvm` | Forbids development mode, in which receipts are fake. `host_succinct` does not set it: make sure that the variable `RISC0_DEV_MODE` is not set |
+| `disable-dev-mode` | Cargo feature of `risc0-zkvm` | Forbids development mode, in which receipts are fake (section 7.2). Set in our verifier and in `host_succinct` |
 
 Our tool passes the GPU feature on to RISC Zero, and a script provides the CUDA paths:
 
@@ -284,27 +284,48 @@ The paper does not test the replaced compiler. The fix comes entirely from I1; c
 
 **What remains to be trusted.** The attack moves from the compiler file to the verifier itself. An attacker who can replace the verifier still wins. So does one who replaces the compiler *before the verifier is built or rebuilt*, because the build would then pin the wrong image ID without warning. The image ID obtained at build time should therefore be compared with a value published through a trusted channel.
 
-### 7.2 Verification time
+### 7.2 Security: fake proofs and altered proofs
+
+RISC Zero has a *development mode*, enabled by the environment variable `RISC0_DEV_MODE`, in which a verifier accepts fake receipts. We wrote a fake receipt for `crypto_auth`, with an invented assembly (`verifier_pinned/src/bin/fake_receipt.rs`).
+
+| Receipt | `RISC0_DEV_MODE` | Paper's version | Best version |
+|---|---|---|---|
+| Fake | not set | rejected | rejected |
+| Fake | `1` | **accepted** | **rejected**, the verifier stops with an error |
+| Honest | not set | accepted | accepted |
+| Honest | `1` | accepted | the verifier stops with an error |
+
+*Table 7. Fake receipts, one run per case (`results/best/forgery.txt`). The paper's version is the authors' verifier, rebuilt here with RISC Zero 3.2.0.*
+
+The attacker must be able to set this variable on the verifier's machine. Our first pinned verifier had the same weakness. The fix is one feature in `verifier_pinned/Cargo.toml`; it removes development mode from the program, and the verification time does not change:
+
+```toml
+risc0-zkvm = { version = "=3.2.0", default-features = false, features = ["client", "disable-dev-mode"] }
+```
+
+Such a short verification may look suspicious, so we also checked that the proof is really examined. We changed one random bit in the compressed proofs of `crypto_auth` and `codecs`, 1,000 times each: none of the 2,000 altered proofs was accepted.
+
+### 7.3 Verification time
 
 | Whole verification program | Paper's version | + I1 (pinned) | + I1 and I4 (best) | Gain |
 |---|---|---|---|---|
 | crypto_auth (2 segments) | 32.0 s | 0.058 s | 0.026 s | about 1,200 times |
 | codecs (64 segments, the longest) | 33.7 s | 1.80 s | 0.028 s | about 1,200 times |
 
-*Table 7. Same machine, medians of 5 runs (`results/todo/measurements.txt`). The paper's version is the authors' verifier with a composite proof.*
+*Table 8. Same machine, medians of 5 runs (`results/todo/measurements.txt`), before `disable-dev-mode` was added; five alternating runs showed no notable difference with it. The paper's version is the authors' verifier with a composite proof.*
 
 The two changes are complementary. I1 removes a fixed cost of about 32 s, unrelated to the proof. I4 removes most of the part that grows with the program, which only becomes visible once the fixed cost is gone.
 
-On all 52 programs, the best version takes between 0.028 and 0.031 s (median per program, 5 runs each, `results/best/verification.csv`). The paper reports 48.1 to 51.4 s for the same programs, but on another machine and with RISC Zero 2.0.0: only the ratios of Table 7 compare like with like.
+On all 52 programs, the best version takes between 0.027 and 0.030 s (median per program, 5 runs each, `results/best/verification.csv`). The paper reports 48.1 to 51.4 s for the same programs, but on another machine and with RISC Zero 2.0.0: only the ratios of Table 8 compare like with like.
 
-### 7.3 Cost
+### 7.4 Cost
 
 | 52 programs, total | Paper's version | Best version |
 |---|---|---|
 | Size of the proofs | 80.3 MB | 12.8 MB (84 % less) |
 | Time to create the proofs | 1,364 s | 1,723 s (26 % more) |
 
-*Table 8. Our proofs, made on our machine.*
+*Table 9. Our proofs, made on our machine.*
 
 The verifier's gain is paid by the prover, once per proof. The cost depends on the program: about 2 s for `crypto_auth`, 70 s for `codecs`.
 
@@ -348,13 +369,14 @@ target/debug/verifier-pinned
 python3 scripts/repeat.py         # NVIDIA GPU, about 45 min
 python3 scripts/measure_todo.py   # about 8 min
 python3 scripts/measure_best.py   # best version on the 52 programs, about 10 s
+python3 scripts/test_forgery.py   # fake and altered proofs, about 1 min
 python3 scripts/figures.py        # figures, a few seconds
 cargo run -p verifier-pinned --bin states -- PROOF   # memory digests of a composite proof
 ```
 
 The modified compilers (I2 and I3) are provided as binaries. After changing their C code, rebuild them with `RISCV_GCC=/path/to/riscv32-unknown-elf-gcc replication/scripts/build_guest.sh guest_shared`. To prove with one of them, give our tool the absolute path of its binary in the variable `GUEST`.
 
-The proofs are too large for Git. The scripts read them from `PROOFS` (by default `replication/results/campaign_cuda`) and `results/todo/trojan.crypto_auth.composite`; for `measure_best.py`, `PROOFS` is the parent folder of the two campaigns (by default `replication/results`). They can be recomputed with the tool.
+The proofs are too large for Git. The scripts read them from `PROOFS` (by default `replication/results/campaign_cuda`) and `results/todo/trojan.crypto_auth.composite`; for `measure_best.py` and `test_forgery.py`, `PROOFS` is the parent folder of the two campaigns (by default `replication/results`). They can be recomputed with the tool.
 
 ## Reference
 
