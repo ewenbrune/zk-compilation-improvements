@@ -11,6 +11,15 @@ Four improvements to the zero-knowledge compilation of Ron and Monperrus ([arXiv
 | I3. Shared memory arena | Ours | Proving: 13 to 16 s less | `guest_shared/` |
 | I4. Proof compression | Ours, with RISC Zero | Smaller proofs, faster to verify, longer to create | `host_succinct/`, `replication/tool/` |
 
+**In short**, with I1 and I4 combined, on the same machine ([details](RESULTS.md#7-summary-from-the-paper-to-our-best-version)):
+
+| | Paper's version | Best version |
+|---|---|---|
+| Compiler replaced on disk | accepted | rejected |
+| Complete verification | 32 to 34 s | about 0.03 s |
+| Proofs of the 52 programs | 80.3 MB | 12.8 MB |
+| Time to create them | 1,364 s | 1,723 s |
+
 `guest_trojan/` is a trojaned compiler **for demonstration only**. `results/` and `figures/` hold the measurements and charts. `scripts/` holds the measurement scripts; `scripts/history/` keeps the one-off ones as they were run, in French and with the old file names.
 
 `guest_entropy/`, `guest_shared/`, `guest_trojan/`, `verifier_pinned/` and `host_succinct/` are adapted from [cosmic-turtle](https://github.com/ASSERT-KTH/cosmic-turtle), MIT license (`LICENSE-cosmic-turtle`).

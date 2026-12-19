@@ -4,7 +4,7 @@
 
 ## Abstract
 
-Ron and Monperrus [1] prove, with RISC Zero, that an assembly file was produced by a given compiler from a given source. Our [replication](https://github.com/ewenbrune/zk-compilation-replication) confirmed their main results on 52 programs. It also showed that verification is slow for a reason unrelated to the proof, and that a substituted compiler is accepted. We implement and measure four changes. Two are marked as TODO in the authors' code: pinning the compiler's image ID in the verifier, and adding entropy to the compiler's memory. Two are ours: sharing a single memory arena, and compressing the proofs. Pinning the image ID reduces verification from about 32 s to between 0.03 and 1.8 s and blocks the substitution. The shared arena saves 13 to 16 s per proof. Compression makes verification of the proof nearly constant (about 11 ms), at the cost of about 1.1 s per segment. Entropy closes one information leak, with limited benefit in this setting.
+Ron and Monperrus [1] prove, with RISC Zero, that an assembly file was produced by a given compiler from a given source. Our [replication](https://github.com/ewenbrune/zk-compilation-replication) confirmed their main results on 52 programs. It also showed that verification is slow for a reason unrelated to the proof, and that a substituted compiler is accepted. We implement and measure four changes. Two are marked as TODO in the authors' code: pinning the compiler's image ID in the verifier, and adding entropy to the compiler's memory. Two are ours: sharing a single memory arena, and compressing the proofs. Pinning the image ID reduces verification from about 32 s to between 0.03 and 1.8 s and blocks the substitution. The shared arena saves 13 to 16 s per proof. Compression makes verification of the proof nearly constant (about 11 ms), at the cost of about 1.1 s per segment. Together, the pinned image ID and compression reduce a complete verification from 32–34 s to about 0.03 s on our machine, some 1,200 times less. Entropy closes one information leak, with limited benefit in this setting.
 
 ## 1. Overview
 
@@ -263,7 +263,52 @@ The four tampering scenarios of the paper (compiler, source, output, replay) are
 
 **When to use it.** Compression is useless for a single segment. Beyond that, it spends prover time once, to save space and verification time at each use of the proof. Its effect on verification is only visible with I1: otherwise the fixed 32 s dominate.
 
-## 7. Threats to validity
+## 7. Summary: from the paper to our best version
+
+For the verifier, the best version combines the pinned image ID (I1) and compressed proofs (I4). It keeps the authors' compiler, so the image ID and the assembly are the same as in the replication. I2 and I3 are left out: they modify the compiler and do not speed up the verification of a proof.
+
+### 7.1 Security: compiler replaced on disk
+
+The attacker replaces the compiler on the verifier's disk, and supplies a proof made with the replacement.
+
+| | Paper's version | Best version |
+|---|---|---|
+| Where the expected image ID comes from | Computed at each run from the compiler on disk | Constant in the verifier, set when it is built |
+| Compiler replaced on disk, with a matching proof | **accepted**, trojaned assembly written | **rejected**, no assembly written |
+| Proof from the trojaned compiler, disk intact | rejected | rejected |
+| Compiler, source, output and replay scenarios of the paper | rejected | rejected |
+
+*Table 6. Security of the two versions. First scenarios: `crypto_auth`, one run per case, with composite and succinct proofs. Last row: proof checks of the replication on the 52 programs.*
+
+The paper does not test the replaced compiler. The fix comes entirely from I1; compression neither helps nor harms. The best version no longer needs the compiler on disk at all: we ran it on the 52 programs from a folder that does not contain it.
+
+**What remains to be trusted.** The attack moves from the compiler file to the verifier itself. An attacker who can replace the verifier still wins. So does one who replaces the compiler *before the verifier is built or rebuilt*, because the build would then pin the wrong image ID without warning. The image ID obtained at build time should therefore be compared with a value published through a trusted channel.
+
+### 7.2 Verification time
+
+| Whole verification program | Paper's version | + I1 (pinned) | + I1 and I4 (best) | Gain |
+|---|---|---|---|---|
+| crypto_auth (2 segments) | 32.0 s | 0.058 s | 0.026 s | about 1,200 times |
+| codecs (64 segments, the longest) | 33.7 s | 1.80 s | 0.028 s | about 1,200 times |
+
+*Table 7. Same machine, medians of 5 runs (`results/todo/measurements.txt`). The paper's version is the authors' verifier with a composite proof.*
+
+The two changes are complementary. I1 removes a fixed cost of about 32 s, unrelated to the proof. I4 removes most of the part that grows with the program, which only becomes visible once the fixed cost is gone.
+
+On all 52 programs, the best version takes between 0.028 and 0.031 s (median per program, 5 runs each, `results/best/verification.csv`). The paper reports 48.1 to 51.4 s for the same programs, but on another machine and with RISC Zero 2.0.0: only the ratios of Table 7 compare like with like.
+
+### 7.3 Cost
+
+| 52 programs, total | Paper's version | Best version |
+|---|---|---|
+| Size of the proofs | 80.3 MB | 12.8 MB (84 % less) |
+| Time to create the proofs | 1,364 s | 1,723 s (26 % more) |
+
+*Table 8. Our proofs, made on our machine.*
+
+The verifier's gain is paid by the prover, once per proof. The cost depends on the program: about 2 s for `crypto_auth`, 70 s for `codecs`.
+
+## 8. Threats to validity
 
 **Internal validity.** All measurements come from one laptop. The security scenarios of Table 2 were run once per case, the succinct verifications "before" once, and the entropy times three times. The regression uses one measurement per program.
 
@@ -277,11 +322,11 @@ The four tampering scenarios of the paper (compiler, source, output, replay) are
 **Practical limits.**
 - The shared arena gives 32 MiB in total instead of 32 MiB per source file. A very large program could fill it, and the compiler would stop.
 - I2 and I3 modify the compiler, hence its image ID: earlier proofs are not valid for the new compiler, and the pinned verifier must be rebuilt for it.
-- The four changes were not measured together.
+- I1 and I4 were measured together (section 7). The four changes were not.
 
 This report has not been reviewed by the authors of the original study.
 
-## 8. Reproducing the results
+## 9. Reproducing the results
 
 Set up the environment described in [`replication/README.md`](https://github.com/ewenbrune/zk-compilation-replication), then:
 
@@ -302,13 +347,14 @@ target/debug/verifier-pinned
 # Measurements
 python3 scripts/repeat.py         # NVIDIA GPU, about 45 min
 python3 scripts/measure_todo.py   # about 8 min
+python3 scripts/measure_best.py   # best version on the 52 programs, about 10 s
 python3 scripts/figures.py        # figures, a few seconds
 cargo run -p verifier-pinned --bin states -- PROOF   # memory digests of a composite proof
 ```
 
 The modified compilers (I2 and I3) are provided as binaries. After changing their C code, rebuild them with `RISCV_GCC=/path/to/riscv32-unknown-elf-gcc replication/scripts/build_guest.sh guest_shared`. To prove with one of them, give our tool the absolute path of its binary in the variable `GUEST`.
 
-The proofs are too large for Git. The scripts read them from `PROOFS` (by default `replication/results/campaign_cuda`) and `results/todo/trojan.crypto_auth.composite`; they can be recomputed with the tool.
+The proofs are too large for Git. The scripts read them from `PROOFS` (by default `replication/results/campaign_cuda`) and `results/todo/trojan.crypto_auth.composite`; for `measure_best.py`, `PROOFS` is the parent folder of the two campaigns (by default `replication/results`). They can be recomputed with the tool.
 
 ## Reference
 
