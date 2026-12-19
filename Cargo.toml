@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = ["verifieur_constante"]
+exclude = ["replication"]
+
+[profile.dev]
+opt-level = 3
+
+# build.rs calcule l'empreinte du compilateur : 5 min sans optimisation.
+[profile.dev.build-override]
+opt-level = 3

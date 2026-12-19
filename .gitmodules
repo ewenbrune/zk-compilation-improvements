@@ -1,0 +1,3 @@
+[submodule "replication"]
+	path = replication
+	url = https://github.com/ewenbrune/zk-compilation-replication.git

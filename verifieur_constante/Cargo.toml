@@ -1,0 +1,19 @@
+[package]
+name = "verifier-constante"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+anyhow = "1.0"
+risc0-zkvm = { version = "=3.2.0", default-features = false, features = ["client"] }
+risc0-binfmt = { version = "=3.0.6", default-features = false }
+risc0-zkos-v1compat = "=2.2.3"
+bytemuck = "1.15"
+bincode = "1"
+sha2 = "0.10"
+hex = "0.4"
+
+[build-dependencies]
+risc0-zkvm = { version = "=3.2.0", default-features = false, features = ["client"] }
+risc0-binfmt = { version = "=3.0.6", default-features = false }
+risc0-zkos-v1compat = "=2.2.3"

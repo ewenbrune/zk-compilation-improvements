@@ -1,0 +1,33 @@
+27,30d26
+<     // Initialize tracing. In order to view logs, run `RUST_LOG=info cargo run`
+<     tracing_subscriber::fmt()
+<         .with_env_filter(tracing_subscriber::filter::EnvFilter::from_default_env())
+<         .init();
+    Finished `dev` profile [optimized + debuginfo] target(s) in 23.21s
+== assembleur, reserve partagee contre guest de septembre
+     52 identique
+== preuves
+guest crypto_auth : preuve_s=23.94 cycles=1048576 utiles=699155 genre=brut morce
+guest_partage crypto_auth : preuve_s=7.60 cycles=1048576 utiles=697722 genre=brut morcea
+guest crypto_auth : preuve_s=24.05 cycles=1048576 utiles=699155 genre=brut morce
+guest_partage crypto_auth : preuve_s=7.62 cycles=1048576 utiles=697722 genre=brut morcea
+guest crypto_auth : preuve_s=24.05 cycles=1048576 utiles=699155 genre=brut morce
+guest_partage crypto_auth : preuve_s=7.65 cycles=1048576 utiles=697722 genre=brut morcea
+guest_partage codecs : preuve_s=110.78 cycles=33030144 utiles=28415833 genre=brut morceaux=63
+== verificateur des auteurs, temps complet
+guest crypto_auth : 29.015 s receipt verified, writing output to /tmp
+guest crypto_auth : 28.808 s receipt verified, writing output to /tmp
+guest crypto_auth : 27.465 s receipt verified, writing output to /tmp
+guest codecs : 30.328 s receipt verified, writing output to /tmp
+guest codecs : 29.994 s receipt verified, writing output to /tmp
+guest codecs : 29.935 s receipt verified, writing output to /tmp
+guest source alteree : 28.116 s Error: ✗ Input hash verification FAILED - hashes do not match!
+guest_partage crypto_auth : 5.263 s receipt verified, writing output to /tmp
+guest_partage crypto_auth : 5.251 s receipt verified, writing output to /tmp
+guest_partage crypto_auth : 5.303 s receipt verified, writing output to /tmp
+guest_partage codecs : 6.877 s receipt verified, writing output to /tmp
+guest_partage codecs : 5.023 s receipt verified, writing output to /tmp
+guest_partage codecs : 6.993 s receipt verified, writing output to /tmp
+guest_partage source alteree : 5.286 s Error: ✗ Input hash verification FAILED - hashes do not match!
+
+[exited with code 0]
