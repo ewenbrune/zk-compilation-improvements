@@ -28,6 +28,8 @@ Le gain est constant, environ 32 s par vérification, quelle que soit la preuve.
 | Compilateur remplacé sur le disque, avec une preuve faite avec lui | **accepté** | refusé |
 | Preuve du compilateur piégé, disque intact | refusé | refusé |
 
+Même résultat avec des preuves compressées (un essai par cas, `sorties/todo/attaques_compressees.txt`) : le compilateur remplacé est accepté avant, refusé après. La compression réduit la preuve sans changer ce qu'elle affirme : elle ne bloque pas cette attaque, seule l'empreinte fixée le fait. Le compilateur remplacé n'a été testé que sur `crypto_auth`.
+
 ## 2. Réserve mémoire partagée
 
 `guest_partage/` : une réserve de 32 Mo au lieu de six, soit 35 Mo à hacher au lieu de 202. L'assembleur reste identique pour les 52 fichiers. L'empreinte passe de 17 s à 3 s. Temps de preuve, 5 tours alternés (`sorties/repetitions/mesures.csv`) :
@@ -55,6 +57,8 @@ Temps ajouté : médiane de 5 tours. Taille et vérification seule : `replicatio
 | crypto_box_easy | 8 | 8,8 s | 2 172 → 250 ko | 104 → 11,6 ms |
 | ecx_s390x | 19 | 21,0 s | 5 151 → 292 ko | 252 → 11,5 ms |
 | codecs | 64 | 70,3 s | 17 460 → 536 ko | 832 → 11,5 ms |
+
+Les quatre falsifications de l'article (compilateur, source, sortie, rejeu) sont refusées sur les 52 programmes, en brut comme en compressé.
 
 Inutile pour un seul morceau, de plus en plus utile ensuite. La taille restante vient surtout d'une part fixe, plus l'assembleur contenu dans le reçu.
 
