@@ -394,16 +394,18 @@ On all 52 programs, the best version takes between 0.027 and 0.030 s (median per
 
 ### 8.4 Cost
 
-| 52 programs, total | Paper's version | Best version |
-|---|---|---|
-| Size of the proofs | 80.3 MB | 12.8 MB (84 % less) |
-| Time to create the proofs | 1,364 s | 1,723 s (26 % more) |
+| 52 programs, total | Paper's version | Best version | Best version, compiler built with `-O2` (I5) |
+|---|---|---|---|
+| Size of the proofs | 80.3 MB | 12.8 MB (84 % less) | 12.8 MB (84 % less) |
+| Time to create the proofs | 1,364 s | 1,723 s (26 % more) | 1,195 s (12 % less) |
+| of which compression | none | 359 s | 254 s |
+| Complete verification | 32 to 34 s | about 0.03 s | about 0.03 s |
 
-*Table 9. Our proofs, made on our machine.*
+*Table 9. Our proofs, made on our machine. Last column: section 7.4, run one day after the other two.*
 
 The verifier's gain is paid by the prover, once per proof. The cost depends on the program: about 2 s for `crypto_auth`, 70 s for `codecs`.
 
-With the compiler built with `-O2` (I5), the same best version costs 941 s of proving and 254 s of compression, 1,195 s in total: 12 % less than the paper's version, for proofs of the same size (12.8 MB) and a verification just as fast (Table 12). This requires publishing the image ID of the new compiler.
+With the compiler built with `-O2`, the best version even costs less than the paper's version. This requires publishing the image ID of the new compiler, and proofs made with the authors' compiler are no longer accepted.
 
 ## 9. Threats to validity
 
