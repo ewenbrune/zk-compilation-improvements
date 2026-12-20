@@ -8,3 +8,8 @@ guest*/out/platform/*
 *.succinct
 *.receipt.bin
 Cargo.lock.cpu
+# Copies made by scripts/build_optimized.sh: the sources are those of replication/guest and guest_shared.
+guest_O2/*.*
+guest_shared_O2/*.*
+guest_O2/out/platform/
+guest_shared_O2/out/platform/

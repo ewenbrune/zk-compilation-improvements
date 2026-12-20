@@ -1,10 +1,10 @@
 # Improvements report
 
-**Faster and safer verification for zero-knowledge compilation: four improvements, implemented and measured**
+**Faster and safer verification for zero-knowledge compilation: five improvements, implemented and measured**
 
 ## Abstract
 
-Ron and Monperrus [1] prove, with RISC Zero, that an assembly file was produced by a given compiler from a given source. Our [replication](https://github.com/ewenbrune/zk-compilation-replication) confirmed their main results on 52 programs. It also showed that verification is slow for a reason unrelated to the proof, and that a substituted compiler is accepted. We implement and measure four changes. Two are marked as TODO in the authors' code: pinning the compiler's image ID in the verifier, and adding entropy to the compiler's memory. Two are ours: sharing a single memory arena, and compressing the proofs. Pinning the image ID reduces verification from about 32 s to between 0.03 and 1.8 s and blocks the substitution. The shared arena saves 13 to 16 s per proof. Compression makes verification of the proof nearly constant (about 11 ms), at the cost of about 1.1 s per segment. Together, the pinned image ID and compression reduce a complete verification from 32–34 s to about 0.03 s on our machine, some 1,200 times less. Entropy closes one information leak, with limited benefit in this setting.
+Ron and Monperrus [1] prove, with RISC Zero, that an assembly file was produced by a given compiler from a given source. Our [replication](https://github.com/ewenbrune/zk-compilation-replication) confirmed their main results on 52 programs. It also showed that verification is slow for a reason unrelated to the proof, and that a substituted compiler is accepted. We implement and measure five changes. Two are marked as TODO in the authors' code: pinning the compiler's image ID in the verifier, and adding entropy to the compiler's memory. Three are ours: sharing a single memory arena, compressing the proofs, and building the compiler with gcc's `-O2` option. Pinning the image ID reduces verification from about 32 s to between 0.03 and 1.8 s and blocks the substitution. The shared arena saves 13 to 16 s per proof. Compression makes verification of the proof nearly constant (about 11 ms), at the cost of about 1.1 s per segment. Together, the pinned image ID and compression reduce a complete verification from 32–34 s to about 0.03 s on our machine, some 1,200 times less. Entropy closes one information leak, with limited benefit in this setting. Building the compiler with `-O2` produces the same assembly for the 52 programs, with 36 % fewer cycles to prove and about 30 % less proving time; the whole set of proofs, compression included, then takes 12 % less time than in the paper's version.
 
 ## 1. Overview
 
@@ -14,8 +14,9 @@ Ron and Monperrus [1] prove, with RISC Zero, that an assembly file was produced 
 | I2 | Entropy in memory | Authors' TODO | Compiler (new image ID) | Memory digest no longer predictable |
 | I3 | Shared memory arena | Ours | Compiler (new image ID) | 13 to 16 s less per proof |
 | I4 | Proof compression | Ours, feature of RISC Zero | Prover | Verification of the proof nearly constant, smaller proofs |
+| I5 | Compiler built with `-O2` | Ours, suggested by [6] | Compiler (new image ID) | 36 % fewer cycles, about 30 % less proving time |
 
-Each change is measured separately: the compiler with entropy keeps the six arenas, and the one with a shared arena has no entropy.
+Each change is measured separately: the compiler with entropy keeps the six arenas, and the one with a shared arena has no entropy. I5 is also measured combined with I3.
 
 The authors' code contains a third TODO, "Send a ReceiptClaim digest to the host" (`platform/platform.h`). It is inherited from RISC Zero and concerns the combination of several proofs, so it does not apply here.
 
@@ -227,7 +228,7 @@ The settings involved are the following.
 | `hashfn` | `ProverOpts` | Hash function of the proof, `poseidon2` in all these presets. Left unchanged |
 | `segment_limit_po2(19)` | `ExecutorEnv` | Maximum segment length, as a power of two (default: 20). One less roughly halves the prover's memory, according to RISC Zero, but gives more segments to merge |
 | `cuda` | Cargo feature of `risc0-zkvm` | Proves and compresses on the NVIDIA GPU, inside the program. Without it, and without the `prove` feature, the external program `r0vm` does the work |
-| `disable-dev-mode` | Cargo feature of `risc0-zkvm` | Forbids development mode, in which receipts are fake (section 7.2). Set in our verifier and in `host_succinct` |
+| `disable-dev-mode` | Cargo feature of `risc0-zkvm` | Forbids development mode, in which receipts are fake (section 8.2). Set in our verifier and in `host_succinct` |
 
 Our tool passes the GPU feature on to RISC Zero, and a script provides the CUDA paths:
 
@@ -263,11 +264,84 @@ The four tampering scenarios of the paper (compiler, source, output, replay) are
 
 **When to use it.** Compression is useless for a single segment. Beyond that, it spends prover time once, to save space and verification time at each use of the proof. Its effect on verification is only visible with I1: otherwise the fixed 32 s dominate.
 
-## 7. Summary: from the paper to our best version
+## 7. I5: compiler built with optimization
 
-For the verifier, the best version combines the pinned image ID (I1) and compressed proofs (I4). It keeps the authors' compiler, so the image ID and the assembly are the same as in the replication. I2 and I3 are left out: they modify the compiler and do not speed up the verification of a proof.
+### 7.1 Problem
 
-### 7.1 Security: compiler replaced on disk
+The authors' `Makefile` and our build script call gcc without any `-O` option. ChibiCC itself is therefore compiled without optimization (`-O0`, gcc's default), and every instruction of this unoptimized code is proved. Gassmann et al. [6] report gains of more than 40 % from standard optimization levels on zero-knowledge virtual machines, RISC Zero included.
+
+### 7.2 Implementation
+
+The C code does not change. `scripts/build_optimized.sh` copies the sources and gives the replication's build script a C compiler that adds the option:
+
+```bash
+scripts/build_optimized.sh replication/guest O2 guest_O2         # the authors' compiler, with -O2
+scripts/build_optimized.sh guest_shared O2 guest_shared_O2       # the same, with I3
+```
+
+The new compilers have their own image IDs: `bb03fe5f…` for `guest_O2`, `0b638008…` for `guest_shared_O2`. As a control, the same build without option gives exactly the published image ID, `f16122dd…`, so the option is the only difference.
+
+The pinned verifier (I1) now reads the compiler to pin from the variable `PINNED_GUEST`, at build time only:
+
+```bash
+PINNED_GUEST=$PWD/guest_O2/out/main cargo build -p verifier-pinned
+```
+
+### 7.3 Choice of the level
+
+| Level | Same assembly as `-O0` | Cycles, 52 programs | Segments | Declared memory |
+|---|---|---|---|---|
+| `-O0` (paper) | reference | 120.5 M | 297 | 202 MB |
+| `-O1` | 52 / 52 | 93.6 M (−22 %) | 236 | 135 MB |
+| `-O2` | 52 / 52 | 77.4 M (−36 %) | 208 | 135 MB |
+| `-O3` | 52 / 52 | 76.9 M (−36 %) | 208 | 135 MB |
+| `-Os` | 52 / 52 | 93.8 M (−22 %) | 237 | 135 MB |
+
+*Table 10. Each level executed without proof on the 52 programs (`results/optimized/execution.csv`). Cycles: user cycles. Assembly compared byte for byte.*
+
+`-O3` brings almost nothing over `-O2`, so we keep `-O2`. The compiler with a shared arena (I3) gives the same cycles and the same assembly at every level.
+
+An unexpected effect: from `-O1` on, gcc removes two of the six 32 MiB arenas, those of `codegen.c` and `main.c`, which never allocate memory. The memory image goes from 202 to 135 MB, without any change to the code. This is part of the effect of I3.
+
+### 7.4 Results
+
+| File | Segments | `-O0` | `-O2` | `-O2` and shared arena (I3) |
+|---|---|---|---|---|
+| cbc_enc | 1 → 1 | 19.1 s [17.8; 19.8] | 13.9 s [13.9; 14.3] | 4.2 s [4.1; 4.2] |
+| crypto_auth | 2 → 1 | 21.5 s [21.2; 21.7] | 14.9 s [14.8; 15.0] | 5.1 s [5.1; 5.3] |
+| stream_xsalsa20 | 4 → 3 | 23.8 s [23.6; 24.1] | 16.5 s [14.7; 16.8] | 6.8 s [6.8; 7.2] |
+| crypto_box_easy | 8 → 5 | 29.1 s [27.3; 30.6] | 19.8 s [18.1; 20.9] | 10.3 s [10.2; 11.4] |
+| ecx_s390x | 19 → 12 | 42.8 s [42.7; 47.0] | 28.7 s [28.7; 31.2] | 19.4 s [19.4; 22.2] |
+| codecs | 64 → 44 | 100.0 s [97.9; 115.1] | 69.9 s [69.5; 70.0] | 61.7 s [61.2; 71.1] |
+
+*Table 11. Proving time, median [min; max] of three rounds; the order of the three compilers rotates at each round (`results/optimized/proving.csv`).*
+
+With `-O2` alone, proving takes 27 to 33 % less time. There are two causes: fewer segments, and a smaller memory to hash at each proof. The second explains the gain on `cbc_enc`, which has one segment in both cases. Combined with I3, the gain reaches 76 to 78 % on the two smallest files and 38 % on `codecs`.
+
+The complete protocol was then run with the `-O2` compiler on the 52 programs.
+
+| 52 programs | `-O0` (replication) | `-O2` |
+|---|---|---|
+| Programs proved | 52, four failures | 52, the same four failures |
+| Assembly identical to `-O0`, byte for byte | reference | 52 / 52 |
+| Paper's four tampering scenarios, composite and succinct | rejected | rejected |
+| Segments | 297 | 208 |
+| Proving time | 1,364 s | 941 s (−31 %) |
+| Compression time | 359 s | 254 s (−29 %) |
+| Composite proofs | 80.3 MB | 56.1 MB |
+| Succinct proofs | 12.8 MB | 12.8 MB |
+
+*Table 12. One proof per program (`results/optimized/campaign_*.csv`). The `-O0` campaign is that of the replication, run the day before on the same machine. The four failures are the same as in the paper.*
+
+The pinned verifier built for the `-O2` compiler accepts its proofs, composite or succinct, and rejects a proof made with the authors' `-O0` compiler, a proof from the trojaned compiler and a modified source. On the 52 succinct proofs, the whole verification takes from 0.025 to 0.028 s (median of 5 sequential runs per program, `results/optimized/verifier.txt`).
+
+**What it costs.** The compiler changes, so its image ID changes: proofs made with the authors' compiler are not valid for the new one, and the new image ID must be published. The identical assembly on 52 programs does not show that the optimized compiler is correct on all inputs: an optimization can expose undefined behavior in a C program, here ChibiCC.
+
+## 8. Summary: from the paper to our best version
+
+For the verifier, the best version combines the pinned image ID (I1) and compressed proofs (I4). It keeps the authors' compiler, so the image ID and the assembly are the same as in the replication. I2, I3 and I5 are left out: they modify the compiler and do not speed up the verification of a proof. I5 does make proving faster; its effect on the cost is given in section 8.4.
+
+### 8.1 Security: compiler replaced on disk
 
 The attacker replaces the compiler on the verifier's disk, and supplies a proof made with the replacement.
 
@@ -284,7 +358,7 @@ The paper does not test the replaced compiler. The fix comes entirely from I1; c
 
 **What remains to be trusted.** The attack moves from the compiler file to the verifier itself. An attacker who can replace the verifier still wins. So does one who replaces the compiler *before the verifier is built or rebuilt*, because the build would then pin the wrong image ID without warning. The image ID obtained at build time should therefore be compared with a value published through a trusted channel.
 
-### 7.2 Security: fake proofs and altered proofs
+### 8.2 Security: fake proofs and altered proofs
 
 RISC Zero has a *development mode*, enabled by the environment variable `RISC0_DEV_MODE`, in which a verifier accepts fake receipts. We wrote a fake receipt for `crypto_auth`, with an invented assembly (`verifier_pinned/src/bin/fake_receipt.rs`).
 
@@ -305,7 +379,7 @@ risc0-zkvm = { version = "=3.2.0", default-features = false, features = ["client
 
 Such a short verification may look suspicious, so we also checked that the proof is really examined. We changed one random bit in the compressed proofs of `crypto_auth` and `codecs`, 1,000 times each: none of the 2,000 altered proofs was accepted.
 
-### 7.3 Verification time
+### 8.3 Verification time
 
 | Whole verification program | Paper's version | + I1 (pinned) | + I1 and I4 (best) | Gain |
 |---|---|---|---|---|
@@ -318,7 +392,7 @@ The two changes are complementary. I1 removes a fixed cost of about 32 s, unrela
 
 On all 52 programs, the best version takes between 0.027 and 0.030 s (median per program, 5 runs each, `results/best/verification.csv`). The paper reports 48.1 to 51.4 s for the same programs, but on another machine and with RISC Zero 2.0.0: only the ratios of Table 8 compare like with like.
 
-### 7.4 Cost
+### 8.4 Cost
 
 | 52 programs, total | Paper's version | Best version |
 |---|---|---|
@@ -329,9 +403,11 @@ On all 52 programs, the best version takes between 0.027 and 0.030 s (median per
 
 The verifier's gain is paid by the prover, once per proof. The cost depends on the program: about 2 s for `crypto_auth`, 70 s for `codecs`.
 
-## 8. Threats to validity
+With the compiler built with `-O2` (I5), the same best version costs 941 s of proving and 254 s of compression, 1,195 s in total: 12 % less than the paper's version, for proofs of the same size (12.8 MB) and a verification just as fast (Table 12). This requires publishing the image ID of the new compiler.
 
-**Internal validity.** All measurements come from one laptop. The security scenarios of Table 2 were run once per case, the succinct verifications "before" once, and the entropy times three times. The regression uses one measurement per program.
+## 9. Threats to validity
+
+**Internal validity.** All measurements come from one laptop. The proving times of I5 come from three rounds, and its complete campaign was run once, the day after the `-O0` campaign. The security scenarios of Table 2 were run once per case, the succinct verifications "before" once, and the entropy times three times. The regression uses one measurement per program.
 
 **External validity.** The substituted compiler was tested only on `crypto_auth`. The changes were evaluated on 52 cryptographic source files and one small compiler; a larger compiler would give more segments.
 
@@ -344,11 +420,11 @@ The verifier's gain is paid by the prover, once per proof. The cost depends on t
 **Practical limits.**
 - The shared arena gives 32 MiB in total instead of 32 MiB per source file. A very large program could fill it, and the compiler would stop.
 - I2 and I3 modify the compiler, hence its image ID: earlier proofs are not valid for the new compiler, and the pinned verifier must be rebuilt for it.
-- I1 and I4 were measured together (section 7). The four changes were not.
+- I1 and I4 were measured together (section 8), and I3 with I5 (section 7.4). The other combinations were not.
 
 This report has not been reviewed by the authors of the original study.
 
-## 9. Related work
+## 10. Related work
 
 A wider review is given in the [replication report](https://github.com/ewenbrune/zk-compilation-replication/blob/main/RESULTS.md#7-related-work). We only discuss here what bears on the improvements. The figures are those reported by the cited authors, and we read most of these works only in part.
 
@@ -356,11 +432,11 @@ A wider review is given in the [replication report](https://github.com/ewenbrune
 
 **Hardware alternative.** Attested builds [5] add about 14 % to the build time, on projects as large as LLVM Clang. Our best version makes verification fast, but creating a proof still takes from about 20 s to 3 min for a single C file. Its advantage is that it does not require trust in a hardware manufacturer.
 
-**Possible speed-up of the prover.** Gassmann et al. [6] report that standard compiler optimization levels improve the performance of zero-knowledge virtual machines, RISC Zero included, by more than 40 %. The authors' `Makefile` and our build script both compile ChibiCC without any optimization option. Enabling one is a natural next step. We have not tested it, and it would change the image ID.
+**Possible speed-up of the prover.** Gassmann et al. [6] report that standard compiler optimization levels improve the performance of zero-knowledge virtual machines, RISC Zero included, by more than 40 %. The authors' `Makefile` and our build script both compile ChibiCC without any optimization option. We tested this in section 7: `-O2` removes 36 % of the cycles and about 30 % of the proving time, the same order of magnitude.
 
 **Proving more than provenance.** Attestable Audit [7] binds one source digest to both a build and the results of automated audits, inside hardware enclaves. Fang et al. [8] prove the result of a static analysis without revealing the program. We found no work that combines proved compilation and proved tests of the same source in a zero-knowledge virtual machine.
 
-## 10. Reproducing the results
+## 11. Reproducing the results
 
 Set up the environment described in [`replication/README.md`](https://github.com/ewenbrune/zk-compilation-replication), then:
 
@@ -384,10 +460,11 @@ python3 scripts/measure_todo.py   # about 8 min
 python3 scripts/measure_best.py   # best version on the 52 programs, about 10 s
 python3 scripts/test_forgery.py   # fake and altered proofs, about 1 min
 python3 scripts/figures.py        # figures, a few seconds
+python3 scripts/measure_optimized.py   # I5: proving time, NVIDIA GPU, about 25 min
 cargo run -p verifier-pinned --bin states -- PROOF   # memory digests of a composite proof
 ```
 
-The modified compilers (I2 and I3) are provided as binaries. After changing their C code, rebuild them with `RISCV_GCC=/path/to/riscv32-unknown-elf-gcc replication/scripts/build_guest.sh guest_shared`. To prove with one of them, give our tool the absolute path of its binary in the variable `GUEST`.
+The modified compilers (I2, I3 and I5) are provided as binaries. For I5, `scripts/build_optimized.sh` rebuilds them, and the complete protocol is `GUEST=$PWD/guest_O2/out/main LIB=libsodium python3 replication/scripts/campaign.py 19 FOLDER` (likewise with `LIB=openssl`). `scripts/history/execute_levels.py` and `test_verifier_O2.py` are the scripts behind Table 10 and the verifier checks, as they were run. After changing their C code, rebuild them with `RISCV_GCC=/path/to/riscv32-unknown-elf-gcc replication/scripts/build_guest.sh guest_shared`. To prove with one of them, give our tool the absolute path of its binary in the variable `GUEST`.
 
 The proofs are too large for Git. The scripts read them from `PROOFS` (by default `replication/results/campaign_cuda`) and `results/todo/trojan.crypto_auth.composite`; for `measure_best.py` and `test_forgery.py`, `PROOFS` is the parent folder of the two campaigns (by default `replication/results`). They can be recomputed with the tool.
 

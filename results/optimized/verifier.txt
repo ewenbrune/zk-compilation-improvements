@@ -1,0 +1,7 @@
+proved assembly identical to -O0: 52/52
+-O2 proof, composite: ACCEPTED 0.031 s 
+-O2 proof, succinct: ACCEPTED 0.026 s 
+-O0 proof (authors' compiler), succinct: rejected 0.026 s Error: claim digest does not match the expected digest d41e97aa08b170c2e0b9d10ab19de5184df
+trojaned compiler proof: rejected 0.058 s Error: claim digest does not match the expected digest 0f2581bc634cec6c1382ea8637af072eb66
+-O2 proof, modified source: rejected 0.001 s Error: ✗ Input hash verification FAILED - hashes do not match!
+52 succinct -O2 proofs accepted; whole program, median per file: min 0.025 median 0.026 max 0.028 s (sequential)
